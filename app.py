@@ -56,7 +56,7 @@ class Window(Gtk.ApplicationWindow):
             ("Agrandir le texte", "ctrl+plus", lambda: self.zoom(0.1)),
             ("Réduire le texte", "ctrl+minus", lambda: self.zoom(-0.1)),
             ("Plein écran", "f11", self.toggle_fullscreen),
-            ("Réglages", "ctrl+shift+s", lambda: dialogs.settings(self)),
+            ("Réglages", "ctrl+shift+s", lambda: self.settings()),
             ("Raccourcis", "f1", lambda: dialogs.shortcuts(self, self.commands)),
         ]
         self.keymap = {k: f for _, k, f in self.commands if k}
@@ -100,7 +100,7 @@ class Window(Gtk.ApplicationWindow):
             self.nav[name] = b
             self.rail.pack_start(b, False, False, 0)
         for text, ic, cb in (("Aide", "help-browser-symbolic", lambda: dialogs.shortcuts(self, self.commands)),
-                             ("Réglages", "emblem-system-symbolic", lambda: dialogs.settings(self))):
+                             ("Réglages", "emblem-system-symbolic", lambda: self.settings())):
             b = Gtk.Button()
             b.add(box(True, 2, icon(ic), Gtk.Label(label=text)))
             b.connect("clicked", lambda _, f=cb: f())
@@ -144,29 +144,44 @@ class Window(Gtk.ApplicationWindow):
 
     def say(self, text, error=False):
         """Message en bas de la fenêtre. Un succès part seul, une erreur attend."""
-        if self.toast_timer:
-            GLib.source_remove(self.toast_timer)
-            self.toast_timer = 0
+        if self.toast.get_visible() and not self.toast_timer:  # une erreur encore ouverte n'est pas remplacée
+            text, error = f"{self.toast_text.get_text()}\n{text}", True
+        self.stop_toast_timer()
         self.toast_text.set_text(text)
         set_class(self.toast, "error" if error else "", "error")
         self.toast.show()
         if not error:
-            self.toast_timer = GLib.timeout_add_seconds(5, self.hide_toast)
+            self.toast_timer = GLib.timeout_add_seconds(5, self.expire_toast)
 
-    def hide_toast(self):
+    def stop_toast_timer(self):
+        if self.toast_timer:
+            GLib.source_remove(self.toast_timer)
         self.toast_timer = 0
+
+    def expire_toast(self):
+        self.toast_timer = 0  # la source s'arrête en rendant False
         self.toast.hide()
         return False
+
+    def hide_toast(self):
+        self.stop_toast_timer()
+        self.toast.hide()
 
     def confirm(self, title, body, verb):
         return dialogs.confirm(self, title, body, verb)
 
     def set_cfg(self, key, value):
-        self.cfg[key] = value
+        old, self.cfg[key] = self.cfg[key], value
         core.write_json(core.CONFIG, self.cfg)
-        self.alerted.clear()
-        if key == "roots":
+        if key in (n[0] for n in dialogs.NUMBERS):
+            self.alerted.clear()
+        if key == "roots" and value != old:
             self.repos_loaded = False
+
+    def settings(self):
+        dialogs.settings(self)
+        if not self.repos_loaded:  # les dossiers ont changé
+            self.load_repos()
 
     # ── Accueil ──────────────────────────────────────────────────────────────
     def build_home(self):
@@ -185,7 +200,7 @@ class Window(Gtk.ApplicationWindow):
             c.set_can_focus(False)
         self.filter = Gtk.SearchEntry(placeholder_text="Chercher une session par titre ou dossier")
         self.filter.connect("search-changed", lambda *_: self.fill_recent())
-        self.recent = List()
+        self.recent, self.recent_sig = List(), None
         self.recent.state("Chargement des sessions passées…")
         self.reopen = button("", self.reopen_previous)
         self.reopen.set_no_show_all(True)
@@ -219,9 +234,13 @@ class Window(Gtk.ApplicationWindow):
     def fill_recent(self):
         words = core.fold(self.filter.get_text()).split()
         found = [i for i in self.past() if all(w in core.fold(f"{i['title']} {i['cwd']}") for w in words)]
-        self.recent.fill(row(box(True, 2, spread(label(i["title"]), label(ago(i["mtime"]), "dim")), label(" · ".join(filter(
+        sig = [(i["sid"], i["title"], ago(i["mtime"]), i["model"], i["effort"]) for i in found]
+        if sig and sig == self.recent_sig:
+            return
+        self.recent_sig = sig
+        self.recent.refill(row(box(True, 2, spread(label(i["title"]), label(ago(i["mtime"]), "dim")), label(" · ".join(filter(
             None, [core.short_model(i["model"]), i["effort"], tilde(i["cwd"])])), "dim")),
-            action=lambda i=i: self.resume(i)) for i in found)
+            sid=i["sid"], action=lambda i=i: self.resume(i)) for i in found)
         if words:
             self.recent.empty("Aucune session passée ne correspond.", "Effacer la recherche", lambda: self.filter.set_text(""))
         else:
@@ -393,7 +412,7 @@ class Window(Gtk.ApplicationWindow):
             self.repos.fill(row(box(True, 0, spread(label(basename(repo)), label(str(len(w) - 1) if len(w) > 1 else "", "dim")),
                                     label(tilde(os.path.dirname(repo)), "dim")),
                                 action=lambda repo=repo: self.load_worktrees(repo)) for repo, w in rows)
-            self.repos.empty("Aucun dépôt git dans les dossiers configurés.", "Réglages", lambda: dialogs.settings(self))
+            self.repos.empty("Aucun dépôt git dans les dossiers configurés.", "Réglages", lambda: self.settings())
         self.repos_loaded = True
         if not self.wt_known:
             self.repos.state("Recherche des dépôts…")
@@ -668,7 +687,13 @@ class Window(Gtk.ApplicationWindow):
             parent.remove(other)
             self.swap(parent.get_parent(), parent, other)
             parent.destroy()
-            self.focus(self.tab_panes(root)[0])
+            rest = self.tab_panes(root)[0]
+            if self.current() is None and self.nb.get_nth_page(self.nb.get_current_page()) is root \
+                    and self.stack.get_visible_child_name() == "terminals":
+                self.focus(rest)
+            else:  # un shell qui se termine ailleurs ne prend pas le focus
+                root.last = root.last if root.last in self.panes else rest
+                set_class(rest, "", "active")
         else:
             self.nb.remove_page(self.nb.page_num(root))
             root.destroy()
@@ -762,11 +787,15 @@ class Window(Gtk.ApplicationWindow):
         self.get_application().send_notification(key, n)
 
     def meta(self, s):
-        """Deuxième ligne d'une session : statut, modèle, contexte, coût."""
+        """Deuxième ligne d'une session : statut, modèle, contexte, effort."""
         i, u = self.infos.get(s["sessionId"], {}), self.usage["sessions"].get(s["sessionId"], {})
         ctx = f"{u['context_pct']:.0f} %" if u.get("context_pct") else f"{i['context'] // 1000}k" if i.get("context") else ""
         return " · ".join(filter(None, [theme.status(s["state"])[2], core.short_model(i.get("model")), ctx and f"ctx {ctx}",
-                                        usd(u["last"]) if "last" in u else "", i.get("effort")]))
+                                        i.get("effort")]))
+
+    def cost_of(self, s):
+        u = self.usage["sessions"].get(s["sessionId"], {})
+        return usd(u["last"]) if u.get("last") else ""
 
     def over_limit(self, s):
         cap = self.cfg["session_budget_usd"]
@@ -790,7 +819,7 @@ class Window(Gtk.ApplicationWindow):
         for g in groups.values():
             g.sort(key=lambda s: (s["state"] != "waiting", s.get("statusUpdatedAt") or 0))  # même ordre que la file
         shown = {g: [(s, self.name_of(s), self.meta(s), short_age((s.get("statusUpdatedAt") or 0) / 1000), self.over_limit(s),
-                      self.pr_badge(s))
+                      self.pr_badge(s), self.cost_of(s))
                      for s in ss] for g, ss in groups.items() if ss}
         sig = repr({g: [(s["sessionId"], s["state"], bool(s["pane"]), *x) for s, *x in v] for g, v in shown.items()})
         if sig == self.side_sig:
@@ -799,14 +828,14 @@ class Window(Gtk.ApplicationWindow):
         rows = []
         for g, items in shown.items():
             rows.append(row(label(f"{g} ({len(items)})"), "head"))
-            for s, name, meta, age, over, badge in items:
+            for s, name, meta, age, over, badge, cost in items:
                 signs = [icon("dialog-warning-symbolic", "danger")] if over else []
                 signs += [icon(*theme.CI[badge[0]][:2])] if badge[0] else []
                 top = spread(label(name), *signs, label(age, "dim"), spacing=6)
                 place = "" if s["pane"] else "Arrière-plan" if s.get("jobId") else "Autre terminal"
                 r = row(box(False, 8, status_icon(s["state"])), sid=s["sessionId"],
                         action=lambda s=s: self.open_session(s))
-                r.get_child().pack_start(box(True, 2, top, label(meta, "dim")), True, True, 0)
+                r.get_child().pack_start(box(True, 2, top, spread(label(meta, "dim"), label(cost, "dim"))), True, True, 0)
                 r.set_tooltip_text("\n".join(filter(None, [name, meta, tilde(s.get("cwd") or ""), place,
                                                            "Limite dépassée" if over else "", badge[1]])))
                 rows.append(r)
@@ -903,13 +932,14 @@ class Window(Gtk.ApplicationWindow):
 
     def next_session(self):
         """La première de la file dans cette fenêtre, sinon la prochaine session prête."""
-        here = self.visible_pane()
-        found = [s["pane"] for s in self.to_handle() if s["pane"]] + [p for p in self.panes if p.state() == "idle"]
-        found = [p for p in found if p in self.panes and p is not here]
-        if found:
-            self.focus(found[0])
-        else:
-            self.say("Aucune autre session à traiter dans cette fenêtre.")
+        here, queue = self.visible_pane(), [s["pane"] for s in self.to_handle() if s["pane"] in self.panes]
+        for state in ("waiting", "unread", "idle"):
+            found = [p for p in (queue if state != "idle" else self.panes) if p.state() == state]
+            i = found.index(here) if here in found else -1
+            found = [p for p in found[i + 1:] + found[:i + 1] if p is not here]  # après la courante, puis au début
+            if found:
+                return self.focus(found[0])
+        self.say("Aucune autre session à traiter dans cette fenêtre.")
 
     def zoom(self, step):
         self.set_cfg("font_scale", round(min(3, max(0.5, self.cfg["font_scale"] + step)), 1))

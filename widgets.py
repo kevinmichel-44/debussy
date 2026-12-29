@@ -89,7 +89,8 @@ def scrolled(child):
 
 
 def row(child, *classes, action=None, **attrs):
-    r = Gtk.ListBoxRow(activatable=bool(action), selectable=bool(action))
+    """action est lancée par la liste. Sans action, la ligne ne se choisit pas, sauf si pick=True."""
+    r = Gtk.ListBoxRow(activatable=bool(action or attrs.get("pick")), selectable=bool(action or attrs.get("pick")))
     r.action = action
     for k, v in attrs.items():
         setattr(r, k, v)
