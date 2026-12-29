@@ -17,7 +17,7 @@ import prs  # noqa: E402
 import theme  # noqa: E402
 from terminal import SHELL, Pane  # noqa: E402
 from widgets import (List, add_classes, ago, background, basename, box, button, duration, icon, label, level,  # noqa: E402
-                     row, scrolled, set_class, short_age, spread, status_icon, tilde, usd)
+                     row, scrolled, set_class, short_age, size, spread, status_icon, tilde, usd)
 
 APP_ID = "io.github.cc_home"
 PAGES = (("queue", "À traiter", "view-list-bullet-symbolic"), ("home", "Accueil", "user-home-symbolic"), ("worktrees", "Worktrees", "folder-symbolic"),
@@ -356,8 +356,12 @@ class Window(Gtk.ApplicationWindow):
         self.only_free = Gtk.CheckButton(label="Supprimables seulement")
         self.only_free.connect("toggled", lambda *_: self.wts.invalidate_filter())
         self.wts.set_filter_func(lambda r: not self.only_free.get_active() or r.free)
-        self.wt_head = spread(self.wt_title, self.only_free, button("Actualiser", self.reload_worktrees))
-        right = box(True, 12, self.wt_head)
+        self.wt_count = label("", "dim")
+        self.wt_sizes = button("Calculer les tailles", self.compute_sizes)
+        self.wt_all = button("Tout sélectionner", self.select_all)
+        self.wt_remove = button("Supprimer la sélection", lambda: self.delete_worktrees(self.selected()))
+        self.wt_bar = spread(self.wt_count, self.wt_sizes, self.wt_all, self.wt_remove)
+        right = box(True, 12, spread(self.wt_title, self.only_free, button("Actualiser", self.reload_worktrees)), self.wt_bar)
         right.pack_start(scrolled(self.wts), True, True, 0)
         right.set_border_width(24)
         p = Gtk.Paned()
@@ -402,24 +406,39 @@ class Window(Gtk.ApplicationWindow):
         self.wt_title.set_text(basename(repo))
         self.wts.state("Lecture des worktrees…")
 
+        def work():
+            wts, merged = core.list_worktrees(repo), {}
+            if self.cfg["github"]:
+                try:
+                    merged = prs.merged_heads(core.git(repo, "remote", "get-url", "origin"), [w["head"] for w in wts])
+                except Exception as e:  # sans GitHub, les commits non poussés bloquent, comme avant
+                    print(f"cc-home: {repo}: {e}", file=sys.stderr)
+            return wts, core.busy_paths(), merged
+
         def listed(res, err):
             if gen != self.wt_gen:
                 return
             if err:
                 return self.wts.state(f"Worktrees illisibles : {err}", "Réessayer", lambda: self.load_worktrees(repo))
-            wts, busy = res
+            wts, busy, merged = res
             self.wt_title.set_text(f"{basename(repo)} : {len(wts) - 1} worktree(s)")
-            self.wts.fill(self.worktree_row(w, busy, gen) for w in wts)
+            self.wts.fill(self.worktree_row(w, busy, merged, gen) for w in wts)
             self.wts.empty("Aucun worktree supprimable ici.", "Tout afficher", lambda: self.only_free.set_active(False))
-        background(lambda: (core.list_worktrees(repo), core.busy_paths()), listed)
+            self.count_selected()
+        self.count_selected()
+        background(work, listed)
 
-    def worktree_row(self, w, busy, gen):
+    def worktree_row(self, w, busy, merged, gen):
         state = label("Analyse…", "dim", wrap=True)
-        rm = button("Supprimer", lambda: self.delete_worktree(w))
-        rm.set_sensitive(False)
-        r = row(spread(box(True, 2, label(w["branch"] or "HEAD détachée"), label(tilde(w["path"]), "dim"), state),
-                       button("Session", lambda: self.new_session(w["path"])),
-                       button("Shell", lambda: self.new_shell(w["path"])), rm), "plain", free=False)
+        check = Gtk.CheckButton(sensitive=False, valign=Gtk.Align.CENTER)
+        check.get_accessible().set_name(f"Sélectionner {basename(w['path'])}")
+        check.connect("toggled", lambda *_: self.count_selected())
+        text = spread(box(True, 2, label(w["branch"] or "HEAD détachée"), label(tilde(w["path"]), "dim"), state),
+                      button("Session", lambda: self.new_session(w["path"])),
+                      button("Shell", lambda: self.new_shell(w["path"])))
+        r = row(box(False, 12, check), "plain", free=False, w=w, check=check, size=None, merged=merged, note=[])
+        r.get_child().pack_start(text, True, True, 0)
+        r.show_note = lambda: state.set_text(" · ".join(filter(None, [*r.note, size(r.size) if r.size is not None else ""])))
 
         def done(st, err):
             if gen != self.wt_gen:
@@ -427,33 +446,97 @@ class Window(Gtk.ApplicationWindow):
             if err:
                 return state.set_text(f"État illisible : {err}")
             r.free = not st["blocks"]
-            rm.set_sensitive(r.free)
-            rm.set_tooltip_text("" if r.free else "Bloqué : " + ", ".join(st["blocks"]))
-            state.set_text(" · ".join(filter(None, [ago(st["age"]) if st["age"] else "",
-                                                    ", ".join(st["blocks"]) or "supprimable"])))
+            check.set_sensitive(r.free)
+            check.set_tooltip_text("" if r.free else "Bloqué : " + ", ".join(st["blocks"]))
+            r.note = [ago(st["age"]) if st["age"] else "", f"PR #{merged[w['head']]} mergée" if st.get("merged") else "",
+                      ", ".join(st["blocks"]) or "supprimable"]
+            r.show_note()
             r.changed()
-        background(lambda: core.worktree_state(w, busy) if gen == self.wt_gen else None, done)
+            self.count_selected()
+        background(lambda: core.worktree_state(w, busy, merged) if gen == self.wt_gen else None, done)
         return r
 
-    def delete_worktree(self, w):
-        kept = f"la branche {w['branch']} est conservée" if w["branch"] else "le commit reste sur le dépôt distant"
+    def selected(self):
+        return [r for r in self.wts.get_children() if r.check.get_active()]
 
-        def removed(_, err):
-            if err:
-                return self.say(f"Suppression refusée : {err}", error=True)
-            self.say(f"Worktree {basename(w['path'])} supprimé, {kept}.")
+    def count_selected(self):
+        rows, chosen = self.wts.get_children(), self.selected()
+        known = [r.size for r in chosen if r.size is not None]
+        total = f" · {size(sum(known))}" + (" ou plus" if len(known) < len(chosen) else "") if known else ""
+        self.wt_count.set_text(f"{len(chosen)} sélectionné(s){total}" if chosen else
+                               f"{sum(r.free for r in rows)} supprimable(s)" if rows else "")
+        self.wt_remove.set_sensitive(bool(chosen))
+        self.wt_all.set_sensitive(any(r.free for r in rows))
+        self.wt_sizes.set_sensitive(bool(rows))
+
+    def select_all(self):
+        rows = [r for r in self.wts.get_children() if r.free]
+        on = not all(r.check.get_active() for r in rows)
+        for r in rows:
+            r.check.set_active(on)
+
+    def compute_sizes(self):
+        """Un worktree à la fois. S'arrête si la liste change."""
+        gen, todo = self.wt_gen, [r for r in self.wts.get_children() if r.size is None and not r.w["main"] and not r.w["missing"]]
+        self.wt_sizes.set_sensitive(False)
+
+        def step():
+            if gen != self.wt_gen:
+                return
+            if not todo:
+                return self.count_selected()
+            r = todo.pop(0)
+
+            def done(n, err):
+                if gen != self.wt_gen:
+                    return
+                if err or n is None:
+                    r.note.append("taille illisible")
+                r.size = n
+                r.show_note()
+                step()
+            background(lambda: core.folder_size(r.w["path"], lambda: gen != self.wt_gen), done)
+        step()
+
+    def delete_worktrees(self, rows):
+        items = [(r.w, r.merged) for r in rows]
+
+        def look():
+            return [core.ignored_files(w["path"]) for w, _ in items]
+
+        def work():
+            kept = []
+            for w, merged in items:  # chaque état est revérifié juste avant sa suppression
+                try:
+                    core.remove_worktree(w, merged)
+                except Exception as e:
+                    kept.append(f"{basename(w['path'])} : {e}")
+            return kept
+
+        def removed(kept, err):
+            kept = [str(err)] if err else kept
+            n = len(items) - len(kept)
+            text = f"{n} worktree(s) supprimé(s). Leurs branches sont conservées." if n else "Aucun worktree supprimé."
+            self.say("\n".join([text, *(["Conservés :"] if kept else []), *kept]), error=bool(kept))
             self.reload_worktrees()
 
-        def ready(files, err):
+        def ready(ignored, err):
             if err:
                 return self.say(f"Suppression impossible : {err}", error=True)
-            lost = ""
-            if files:
-                more = f"\n… et {len(files) - 12} autre(s)" if len(files) > 12 else ""
-                lost = "\n\nFichiers ignorés par git, perdus définitivement :\n" + "\n".join(files[:12]) + more
-            if self.confirm("Supprimer ce worktree ?", f"{tilde(w['path'])}\n{kept.capitalize()}.{lost}", "Supprimer"):
-                background(lambda: core.remove_worktree(w), removed)
-        background(lambda: core.ignored_files(w["path"]), ready)
+            lines = []
+            for (w, _), files in zip(items, ignored):
+                lines.append(f"{tilde(w['path'])}  ({w['branch'] or 'HEAD détachée'})")
+                lines += [f"      perdu : {f}" for f in files[:6]]
+                lines += [f"      … et {len(files) - 6} autre(s)"] if len(files) > 6 else []
+            sizes = [r.size for r in rows if r.size is not None]
+            freed = f" {size(sum(sizes))} libérés" + (" ou plus." if len(sizes) < len(rows) else ".") if sizes else ""
+            intro = ("Les branches sont conservées. Les fichiers ignorés par git, marqués « perdu », sont supprimés "
+                     f"définitivement.{freed}")
+            if dialogs.confirm_list(self, f"Supprimer {len(items)} worktree(s) ?", intro, lines, "Supprimer"):
+                self.wt_remove.set_sensitive(False)
+                background(work, removed)
+        if items:
+            background(look, ready)
 
     # ── Terminaux ────────────────────────────────────────────────────────────
     def build_terminals(self):

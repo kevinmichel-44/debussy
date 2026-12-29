@@ -75,6 +75,23 @@ def fetch(urls):
     return out
 
 
+def merged_heads(repo_url, commits):
+    """{commit: numéro de PR} pour les commits qui sont exactement la tête d'une PR mergée."""
+    m = re.search(r"github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", repo_url.strip())
+    commits = [c for c in commits if re.fullmatch(r"[0-9a-f]{40}", c)]
+    out = {}
+    for i in range(0, len(commits) if m else 0, 40):
+        part = commits[i:i + 40]
+        found = graphql(f'query {{ repository(owner: "{m[1]}", name: "{m[2]}") {{ ' + " ".join(
+            f'c{n}: object(oid: "{c}") {{ ... on Commit {{ associatedPullRequests(first: 10) '
+            '{ nodes { number state headRefOid } } } }' for n, c in enumerate(part)) + " } }")["repository"] or {}
+        for n, c in enumerate(part):
+            for pr in ((found.get(f"c{n}") or {}).get("associatedPullRequests") or {}).get("nodes", []):
+                if pr["state"] == "MERGED" and pr["headRefOid"] == c:
+                    out[c] = pr["number"]
+    return out
+
+
 def is_open(pr):
     return pr["state"] in ("open", "draft")
 
