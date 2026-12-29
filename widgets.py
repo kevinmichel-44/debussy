@@ -72,13 +72,13 @@ def spread(left, *right, spacing=8):
     return b
 
 
-def button(text, cb, *classes, tip=None, icon_name=None, name=None):
+def button(text, cb, *classes, tip=None, icon_name=None):
     b = Gtk.Button.new_from_icon_name(icon_name, Gtk.IconSize.MENU) if icon_name else Gtk.Button(label=text)
     b.connect("clicked", lambda *_: cb())
     b.set_tooltip_text(tip)
     b.set_valign(Gtk.Align.CENTER)
-    if name or icon_name:
-        b.get_accessible().set_name(name or tip or text)
+    if icon_name:
+        b.get_accessible().set_name(tip or text)
     return add_classes(b, *classes)
 
 

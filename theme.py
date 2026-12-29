@@ -1,4 +1,4 @@
-"""Couleurs, signes de statut et CSS. Jeu sombre du Padam Mobility Design System (shared/design/tokens-app.css)."""
+"""Couleurs, signes de statut et CSS. Jeu sombre du Padam Mobility Design System (docker-images/shared/design/tokens-app.css)."""
 
 T = {
     "bg": "#0b0f2a", "subtle": "#080b22", "card": "#12173a", "muted": "#171d44", "soft": "#17265a",
@@ -9,7 +9,7 @@ T = {
     "ring": "#40c5ee", "link": "#90e5ff", "ok": "#3cd37c", "warn": "#fcbc06", "danger": "#ff8fa9",
 }
 SURFACES = ("bg", "subtle", "card", "muted", "soft")
-PALETTE = ["#171d44", "#ff8fa9", "#3cd37c", "#fcbc06", "#5b9bff", "#c4a5ff", "#40c5ee", "#d5d9ec",
+ANSI_COLORS = ["#171d44", "#ff8fa9", "#3cd37c", "#fcbc06", "#5b9bff", "#c4a5ff", "#40c5ee", "#d5d9ec",
            "#7d86b5", "#ffb3c4", "#7ee5a8", "#ffde77", "#8fbcff", "#dcc8ff", "#90e5ff", "#ffffff"]
 
 # état : (icône symbolique, couleur, mot). La forme et le mot suffisent sans la couleur.
