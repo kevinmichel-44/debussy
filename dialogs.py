@@ -271,9 +271,10 @@ class Launch:
         self.name.grab_focus()
         ok = self.d.run() == Gtk.ResponseType.OK
         out = self.values() if ok else None
-        if out and self.story.get_text().strip():
-            self.win.set_cfg("story_repo", core.main_repo(self.cwd))
+        story = self.story.get_text().strip()
         self.d.destroy()
+        if out and story and core.in_repo(self.cwd):
+            self.win.set_cfg("story_repo", core.main_repo(self.cwd))
         return out
 
 
@@ -301,13 +302,13 @@ def settings(win):
     buf.set_text("\n".join(win.cfg["roots"]))
     note = label("", "dim", wrap=True)
 
-    def save_roots(*_):
+    def show_roots():
         lines = [x.strip() for x in buf.get_text(*buf.get_bounds(), False).split("\n") if x.strip()]
         missing = [x for x in lines if not os.path.isdir(os.path.expanduser(x))]
         note.set_text("Introuvable : " + ", ".join(missing) if missing else "Un dossier par ligne, exploré sur deux niveaux.")
-        win.set_cfg("roots", lines)
-    save_roots()
-    buf.connect("changed", save_roots)
+        return lines
+    show_roots()
+    buf.connect("changed", lambda *_: win.set_cfg("roots", show_roots()))
     area = d.get_content_area()
     area.add(box(True, 8, grid(rows), github, keep, label("Dossiers des dépôts git"), roots, note,
                  label("Le coût est une estimation, relevée pour les sessions lancées depuis cc-home.", "dim", wrap=True)))

@@ -50,8 +50,28 @@ def fold(text):
     return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c))
 
 
+def config_error():
+    """Pourquoi le fichier de réglages est illisible, ou vide."""
+    try:
+        with open(CONFIG) as f:
+            return "" if isinstance(json.load(f), dict) else "un objet JSON est attendu"
+    except FileNotFoundError:
+        return ""
+    except (OSError, ValueError) as e:
+        return str(e)
+
+
 def load_config():
-    return {**DEFAULTS, **(read_json(CONFIG) or {})}
+    return {**DEFAULTS, **({} if config_error() else read_json(CONFIG) or {})}
+
+
+def save_config(key, value):
+    """Change une clé et garde le reste du fichier, écrit à la main ou non. Rend les réglages à jour."""
+    error = config_error()
+    if error:
+        raise ValueError(f"{CONFIG} est illisible, il n'est pas modifié : {error}")
+    write_json(CONFIG, {**load_config(), key: value})
+    return load_config()
 
 
 # ── Sessions ─────────────────────────────────────────────────────────────────
@@ -149,7 +169,7 @@ def transcript_info(path):
                 pending[b.get("id")] = b
             elif kind == "tool_result":
                 pending.pop(b.get("tool_use_id"), None)
-    info["asks"] = list(pending.values())[-1] if pending else None
+    info["asks"] = next(iter(pending.values())) if len(pending) == 1 else None  # à plusieurs, rien ne dit laquelle attend
     info["title"] = custom or auto or first or info["sid"][:8]
     _cache[path] = (key, info)
     return info
@@ -177,6 +197,7 @@ def reason(state, waiting_for, info):
         return "\n".join(out)
     if waiting_for == "permission prompt":
         what = given.get("command") or given.get("file_path") or given.get("url") or ""
+        what = " ".join(map(str, what)) if isinstance(what, list) else str(what)
         return " : ".join(filter(None, ["Autorisation demandée", " ".join(filter(None, [ask.get("name"), what]))]))
     return ""
 
@@ -275,8 +296,8 @@ def over_limits(info, usage, cfg):
     out = set()
     if cfg["session_budget_usd"] and (usage.get("last") or 0) >= cfg["session_budget_usd"]:
         out.add("budget")
-    if usage.get("context_pct") is not None:  # taille de fenêtre connue
-        used, limit = usage["context_pct"], cfg["context_pct"]
+    if "context_pct" in usage:  # la status line connaît la taille de la fenêtre
+        used, limit = usage["context_pct"] or 0, cfg["context_pct"]
     else:
         used, limit = info.get("context") or 0, cfg["context_tokens"]
     if limit and used >= limit:
@@ -326,7 +347,10 @@ def start_background(cwd, args):
     """Lance une session dans le service d'arrière-plan de Claude Code. Rend son identifiant."""
     # bgIsolation none : sans ce réglage, la session part dans un nouveau worktree dès qu'elle modifie un fichier.
     settings = statusline_settings(worktree={"bgIsolation": "none"})
-    out = run_claude(cwd, "--bg", "--settings", settings, *args)
+    try:
+        out = run_claude(cwd, "--bg", "--settings", settings, *args)
+    except subprocess.TimeoutExpired:  # peut-être lancée : une seconde session enverrait deux fois le message
+        raise LookupError("Claude Code ne répond pas. Regarde dans la liste si la session est lancée.")
     m = re.search(r"backgrounded · (\w+)", out)
     if not m:
         raise LookupError("La session est lancée, mais son identifiant est illisible. Ouvre-la depuis la liste.")
@@ -421,9 +445,12 @@ def worktree_state(w, busy=None, merged=()):
     p, blocks = w["path"], []
     if w["locked"]:
         blocks.append("verrouillé")
-    n = len(git(p, "status", "--porcelain").splitlines())
+    n = len(git(p, "status", "--porcelain", "--untracked-files=normal").splitlines())
     if n:
         blocks.append(f"{n} fichier(s) non commité(s)")
+    n = sum(inside(x["path"], p) and x["path"] != p and not x["missing"] for x in list_worktrees(p))
+    if n:
+        blocks.append(f"contient {n} autre(s) worktree(s)")
     n = int(git(p, "rev-list", "--count", "HEAD", "--not", "--remotes"))
     is_merged = git(p, "rev-parse", "HEAD").strip() in merged
     if n and not is_merged:

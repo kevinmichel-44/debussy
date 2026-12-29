@@ -16,6 +16,27 @@ def sh(cwd, *a):
     subprocess.run(a, cwd=cwd, check=True, capture_output=True)
 
 
+class Config(unittest.TestCase):
+    def setUp(self):
+        patch = mock.patch("core.CONFIG", f"{tempfile.mkdtemp(dir=T)}/config.json")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_keeps_manual_edits(self):
+        core.write_json(core.CONFIG, {"templates": [{"title": "a"}], "autre": 1})
+        self.assertEqual(core.save_config("github", False)["templates"], [{"title": "a"}])
+        self.assertEqual(core.read_json(core.CONFIG)["autre"], 1)
+
+    def test_broken_file_untouched(self):
+        with open(core.CONFIG, "w") as f:
+            f.write('{"templates": [1],}')
+        self.assertEqual(core.load_config(), core.DEFAULTS)
+        with self.assertRaisesRegex(ValueError, "illisible"):
+            core.save_config("github", False)
+        with open(core.CONFIG) as f:
+            self.assertEqual(f.read(), '{"templates": [1],}')
+
+
 class Usage(unittest.TestCase):
     def rec(self, sid, cost, **k):
         core.record_usage({"session_id": sid, "cost": {"total_cost_usd": cost}, **k.pop("data", {})}, **k)
@@ -81,6 +102,7 @@ class Limits(unittest.TestCase):
         self.assertEqual(over(299_999), set())
         self.assertEqual(over(300_000), {"context"})
         self.assertEqual(over(400_000, context_pct=40), set())  # fenêtre connue : le pourcentage décide
+        self.assertEqual(over(400_000, context_pct=None), set())  # fenêtre inconnue pour l'instant : pas de fausse alerte
         self.assertEqual(over(0, context_pct=80, last=5), {"context", "budget"})
 
     def test_zero_turns_off(self):
@@ -121,6 +143,15 @@ class Reason(unittest.TestCase):
     def test_permission(self):
         self.assertEqual(core.reason("waiting", "permission prompt", self.info(("assistant", self.BASH))),
                          "Autorisation demandée : Bash touch x")
+
+    def test_permission_with_list_argument(self):
+        ask = {**self.BASH, "input": {"command": ["ls", "-l"]}}
+        self.assertEqual(core.reason("waiting", "permission prompt", self.info(("assistant", ask))),
+                         "Autorisation demandée : Bash ls -l")
+
+    def test_two_pending_calls_name_neither(self):
+        info = self.info(("assistant", self.BASH), ("assistant", {**self.BASH, "id": "3", "input": {"command": "rm y"}}))
+        self.assertEqual(core.reason("waiting", "permission prompt", info), "Autorisation demandée")
 
     def test_nothing_invented(self):
         done = self.info(("assistant", self.BASH), ("user", {"type": "tool_result", "tool_use_id": "2"}))
@@ -182,6 +213,17 @@ class Worktrees(unittest.TestCase):
         with mock.patch("core.os.lstat", return_value=mock.Mock(st_blocks=4)):
             self.assertEqual(core.folder_size(self.p), 2 * 4 * 512)  # .git et .gitignore
         self.assertIsNone(core.folder_size(self.p, lambda: True))
+
+    def test_untracked_seen_despite_git_config(self):
+        sh(self.r, "git", "config", "status.showUntrackedFiles", "no")
+        self.write(f"{self.p}/new")
+        self.blocked("1 fichier")
+
+    def test_nested_worktree(self):
+        self.write(f"{self.r}/.git/info/exclude", "sub/\n")
+        sh(self.r, "git", "worktree", "add", "-qb", "g", f"{self.p}/sub/g")
+        self.write(f"{self.p}/sub/g/new")
+        self.blocked("contient 1 autre")
 
     def test_in_use(self):
         p = subprocess.Popen(["sleep", "30"], cwd=self.p)

@@ -100,13 +100,13 @@ class Tracker:
     """Dernier état connu des PR, et quand le redemander."""
 
     def __init__(self, get=fetch):
-        self.get, self.data, self.missing = get, {}, set()
+        self.get, self.data, self.missing = get, {}, {}
         self.at, self.next, self.delay, self.error = 0, 0, MIN_DELAY, ""
 
     def due(self, urls, now=None):
-        """PR à demander maintenant. Une PR fermée ou inaccessible n'est demandée qu'une fois."""
+        """PR à demander maintenant. Une PR fermée n'est demandée qu'une fois, une PR inaccessible toutes les 15 minutes."""
         now = now or time.time()
-        new = [u for u in urls if u not in self.data and u not in self.missing]
+        new = [u for u in urls if u not in self.data and now >= self.missing.get(u, 0)]
         if self.error or not new:
             return [] if now < self.next else new + [u for u in urls if u in self.data and is_open(self.data[u])]
         return new
@@ -125,13 +125,14 @@ class Tracker:
             old = self.data.get(u)
             if old and pr["ci"] in ("passed", "failed") and (old["ci"], old["head"]) != (pr["ci"], pr["head"]):
                 ended.append(pr)
-        self.missing |= set(urls) - set(fresh)
+        self.missing = {**self.missing, **{u: now + MAX_DELAY for u in set(urls) - set(fresh)}}
         self.data.update(fresh)
         self.error, self.delay, self.at, self.next = "", MIN_DELAY, now, now + MIN_DELAY
         return ended
 
-    def view(self, urls):
+    def view(self, urls, links_only=False):
         """PR connues, ouvertes d'abord. Les autres gardent leur lien."""
-        found = [self.data.get(u) or {"url": u, "number": int(u.rsplit("/", 1)[1]), "title": "", "state": "", "ci": "",
+        data = {} if links_only else self.data
+        found = [data.get(u) or {"url": u, "number": int(u.rsplit("/", 1)[1]), "title": "", "state": "", "ci": "",
                                       "repo": "/".join(URL.fullmatch(u).group(1, 2)), "failing": [], "threads": 0} for u in urls]
         return sorted(found, key=lambda p: {"open": 0, "draft": 0, "": 1}.get(p["state"], 2))

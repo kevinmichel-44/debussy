@@ -55,13 +55,14 @@ class Track(unittest.TestCase):
         self.assertEqual([poll(1, ci="passed"), poll(2, head="b"), poll(3, head="b", ci="failed"), poll(4, head="b", ci="failed"),
                           poll(5, head="c", ci="failed")], [0, 0, 1, 0, 1])
 
-    def test_closed_and_missing_asked_once(self):
+    def test_closed_asked_once_and_missing_retried_later(self):
         self.answers = {U % 1: pr(1, "merged"), U % 2: pr(2)}
         urls = [U % n for n in (1, 2, 3)]
         self.assertEqual(self.t.due(urls, 1), urls)
         self.t.poll(urls, 1)
         self.assertEqual(self.t.due(urls, 30), [])
         self.assertEqual(self.t.due(urls, 62), [U % 2])
+        self.assertEqual(self.t.due(urls, 902), [U % 3])
 
     def test_back_off_keeps_last_state(self):
         self.answers = {U % 1: pr(1)}
