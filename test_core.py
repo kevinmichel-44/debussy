@@ -91,4 +91,5 @@ class Worktrees(unittest.TestCase):
         self.w = core.list_worktrees(self.r)[1]; self.blocked("verrouillé")
 
 
-unittest.main()
+if __name__ == "__main__":
+    unittest.main()

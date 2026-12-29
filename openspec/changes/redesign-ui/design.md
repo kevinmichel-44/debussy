@@ -46,7 +46,7 @@ sets the colours, and a proportional font keeps the terminal distinct from the i
 +----+----------------------+--------------------------------------------------+
 ```
 
-Rail: Accueil, Worktrees, Réglages, and Aide at the bottom. `add-attention-queue` adds À traiter at the top. Each entry has an icon, a name and a shortcut.
+Rail: Accueil, Worktrees and Terminaux at the top, Réglages and Aide at the bottom. `add-attention-queue` adds À traiter at the top. Each entry has an icon, a name and a shortcut.
 The list hides with Ctrl+Maj+B to give the terminal the full width.
 
 **D2. Status signs.** Shape, colour and word together. Icons come from the system symbolic set, never emoji.
@@ -70,6 +70,7 @@ The list hides with Ctrl+Maj+B to give the terminal the full width.
 | `link` | `#90e5ff` | 13.3 | links, unread |
 | `ok` / `warn` / `danger` | `#3cd37c` / `#fcbc06` / `#ff8fa9` | 9.7 / 11.1 / 8.7 | states |
 | `primary` | `#156ffb` | 4.2 | fills and selected tab line, never text |
+| `select` | `#0c5bd8` | white on it: 6.0 | background of selected text |
 | `border` | `#252b52` | decorative | separators only |
 
 **D4. Density.** Spacing 4, 8, 12, 16, 24 px. A session row has two lines. Controls are at least 28 px high.
