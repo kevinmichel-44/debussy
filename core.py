@@ -23,6 +23,7 @@ DEFAULTS = {
     "font_scale": 1.0,
     "github": True,
     "templates": [],
+    "story_repo": "",
 }
 TAIL = 256 * 1024
 
@@ -224,6 +225,23 @@ def save_template(templates, name, v):
     return sorted([t for t in templates if t["title"] != name] + [{"title": name, **kept}], key=lambda t: fold(t["title"]))
 
 
+def story_number(text):
+    """Numéro d'une story Shortcut écrite 123, sc-123 ou en URL. Sinon vide."""
+    m = re.fullmatch(r"(?:sc-)?(\d+)|https://app\.shortcut\.com/[\w-]+/story/(\d+)(?:[/?#]\S*)?", text.strip(), re.I)
+    return (m[1] or m[2]) if m else ""
+
+
+def story_prompt(text):
+    """Premier message. Garde l'URL si elle est donnée."""
+    ref = text.strip() if "://" in text else f"sc-{story_number(text)}"
+    return f"Lis la story Shortcut {ref} et ses commentaires, puis propose un plan avant de coder."
+
+
+def names_story(number, *texts):
+    """sc-<number> ou sc<number>, sans confondre 123 et 1234."""
+    return any(re.search(rf"(?<![a-z0-9])sc-?{number}(?!\d)", t or "", re.I) for t in texts)
+
+
 # ── Coûts ────────────────────────────────────────────────────────────────────
 def usage_path(sid):
     return f"{STATE}/usage/{os.path.basename(sid)}.json"
@@ -327,6 +345,11 @@ def in_repo(path):
             return False
         path = os.path.dirname(path)
     return True
+
+
+def main_repo(path):
+    """Dépôt principal du worktree path, ou path."""
+    return next((w["path"] for w in list_worktrees(path) if w["main"]), path)
 
 
 def list_worktrees(repo):
