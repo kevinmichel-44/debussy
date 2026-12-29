@@ -18,12 +18,18 @@ The app SHALL list the worktrees of each repository found under the configured f
 ### Requirement: Remove a worktree safely
 
 The app SHALL remove a worktree only after confirmation, and SHALL keep its branch. It SHALL refuse when the worktree is
-the main one, is locked, has uncommitted files, has unpushed commits, or is the current folder of a process.
+the main one, is locked, has uncommitted files, or is the current folder of a process. It SHALL refuse when the worktree has
+unpushed commits, unless its HEAD is the head commit of a merged pull request.
 
 #### Scenario: Unpushed commit
 
-- **WHEN** the worktree has a commit that no remote branch contains
+- **WHEN** the worktree has a commit that neither a remote branch nor a merged pull request contains
 - **THEN** the removal is refused with the reason
+
+#### Scenario: Squash merge
+
+- **WHEN** the pull request is merged, its remote branch is deleted, and HEAD is the head commit of that pull request
+- **THEN** the worktree is shown as merged and can be removed
 
 #### Scenario: Ignored files
 
