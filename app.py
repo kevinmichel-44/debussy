@@ -744,15 +744,26 @@ class Window(Gtk.ApplicationWindow):
     def new_shell(self, cwd=None):
         self.add_tab(Pane(self, cwd or self.cwd()))
 
-    def new_session(self, cwd=None):
-        v = dialogs.Launch(self, cwd or self.cwd()).run()
+    def new_session(self, cwd=None, template=None):
+        v = dialogs.Launch(self, cwd or self.cwd(), template).run()
         if v:
             self.launch(v)
 
+    def launch_template(self, t):
+        """Lance un modèle directement, ou ouvre le dialogue si son dossier manque."""
+        cwd = t.get("cwd") or self.cwd()
+        if not os.path.isdir(cwd) or (t.get("worktree") and not core.in_repo(cwd)):
+            return self.new_session(template=t["title"])
+        self.launch({**t, "cwd": cwd})
+
     def launch(self, v):
-        # Forme --option=valeur : une saisie qui commence par un tiret reste une valeur.
-        args = [f"--{k}={v[k]}" for k in ("model", "effort", "name", "worktree") if v.get(k)]
-        self.add_tab(Pane(self, v["cwd"], args, title=v.get("name", "")))
+        fields = core.prompt_fields(v.get("prompt", ""))
+        if fields:
+            values = dialogs.ask(self, "Compléter le premier message", fields, "Lancer", lambda x: core.fill_prompt(v["prompt"], x))
+            if not values:
+                return
+            v = {**v, "prompt": core.fill_prompt(v["prompt"], values)}
+        self.add_tab(Pane(self, v["cwd"], core.launch_args(v), title=v.get("name", "")))
 
     # ── Rafraîchissement ─────────────────────────────────────────────────────
     def refresh(self):
@@ -964,6 +975,7 @@ class Window(Gtk.ApplicationWindow):
     def palette(self):
         items = dialogs.session_items(self.live, self.name_of, self.open_session)
         items += [(t, "", "", k, f) for t, k, f in self.commands if f != self.palette]
+        items += [(t["title"], "Modèle de session", "", "", lambda t=t: self.launch_template(t)) for t in self.cfg["templates"]]
         items += [(basename(w["path"]), f"Worktree · {w['branch'] or 'HEAD détachée'}", "", "",
                    lambda p=w["path"]: self.new_session(p)) for ws in self.wt_known.values() for w in ws if not w["main"]]
         items += dialogs.past_items(self.past(), self.resume)

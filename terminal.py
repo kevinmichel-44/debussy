@@ -20,6 +20,7 @@ class Pane(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self.win, self.cwd, self.args, self.sid = win, cwd, args, sid
         self.title = title or ("Claude" if args is not None else "Shell")
+        self.launched = False
         self.pid, self.exited, self.status, self.unread = 0, False, "", False
         add_classes(self, "term")
         t = self.term = Vte.Terminal()
@@ -53,6 +54,9 @@ class Pane(Gtk.Box):
     def spawn(self):
         self.exited = False
         env = []
+        if self.launched and self.args and "--" in self.args:
+            self.args = self.args[:self.args.index("--")]  # une relance ne renvoie pas le premier message
+        self.launched = True
         if self.args is None:
             argv = [SHELL]
         else:
