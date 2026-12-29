@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import time
+import unicodedata
 from datetime import date, timedelta
 
 HOME = os.path.expanduser("~")
@@ -35,6 +36,11 @@ def write_json(path, data):
     with open(tmp, "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
     os.replace(tmp, path)
+
+
+def fold(text):
+    """Minuscules sans accents, pour comparer."""
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c))
 
 
 def load_config():

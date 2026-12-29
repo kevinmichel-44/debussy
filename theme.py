@@ -1,0 +1,101 @@
+"""Couleurs, signes de statut et CSS. Jeu sombre du Padam Mobility Design System (shared/design/tokens-app.css)."""
+
+T = {
+    "bg": "#0b0f2a", "subtle": "#080b22", "card": "#12173a", "muted": "#171d44", "soft": "#17265a",
+    "fg": "#eceef7", "mfg": "#a4aac8", "white": "#ffffff", "ink": "#1d1a3f",
+    "border": "#252b52",  # séparateurs décoratifs seulement
+    "primary": "#156ffb",  # fonds et onglet courant, jamais du texte
+    "select": "#0c5bd8",  # fond d'un texte sélectionné
+    "ring": "#40c5ee", "link": "#90e5ff", "ok": "#3cd37c", "warn": "#fcbc06", "danger": "#ff8fa9",
+}
+SURFACES = ("bg", "subtle", "card", "muted", "soft")
+PALETTE = ["#171d44", "#ff8fa9", "#3cd37c", "#fcbc06", "#5b9bff", "#c4a5ff", "#40c5ee", "#d5d9ec",
+           "#7d86b5", "#ffb3c4", "#7ee5a8", "#ffde77", "#8fbcff", "#dcc8ff", "#90e5ff", "#ffffff"]
+
+# état : (icône symbolique, couleur, mot). La forme et le mot suffisent sans la couleur.
+STATUS = {
+    "waiting": ("dialog-question-symbolic", "warn", "Attend ta réponse"),
+    "unread": ("media-playback-stop-symbolic", "link", "À lire"),
+    "busy": ("media-playback-start-symbolic", "ring", "Travaille"),
+    "shell": ("media-playback-start-symbolic", "ring", "Commande en cours"),
+    "idle": ("radio-symbolic", "ok", "Prête"),
+    "ended": ("list-remove-symbolic", "mfg", "Terminée"),
+}
+GROUPS = (("À TRAITER", ("waiting", "unread")), ("EN COURS", ("busy", "shell")), ("PRÊTES", ("idle",)))
+
+
+def status(name):
+    """Un statut inconnu de cette version est montré tel quel."""
+    return STATUS.get(name) or ("radio-symbolic", "mfg", name or "Statut inconnu")
+
+
+def group(name):
+    return next((g for g, names in GROUPS if name in names), "PRÊTES")
+
+
+def contrast(a, b):
+    def lum(h):
+        v = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        v = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+CSS = """
+window, dialog, .dialog-vbox, .page { background: %(bg)s; color: %(fg)s; }
+* { outline: 2px solid transparent; outline-offset: -2px; }
+*:focus { outline-color: %(ring)s; }
+selection, entry selection { background: %(select)s; color: %(white)s; }
+headerbar { background: %(subtle)s; color: %(fg)s; border-bottom: 1px solid %(border)s; box-shadow: none; padding: 0 8px; }
+.rail { background: %(subtle)s; border-right: 1px solid %(border)s; padding: 8px 4px; }
+.rail button { background: transparent; border: none; color: %(mfg)s; padding: 8px 4px; }
+.rail button:hover { background: %(muted)s; color: %(fg)s; }
+.rail button:checked { background: %(soft)s; color: %(fg)s; box-shadow: inset 3px 0 %(primary)s; }
+.rail label { font-size: 0.82em; }
+.side { background: %(subtle)s; }
+list, row { background: transparent; color: %(fg)s; }
+row { border-radius: 6px; margin: 1px 8px; padding: 6px 8px; }
+row.head { margin-top: 8px; padding-bottom: 2px; }
+row:hover { background: %(muted)s; }
+row.head:hover, row.plain:hover { background: transparent; }
+row:selected { background: %(soft)s; color: %(fg)s; }
+.dim { color: %(mfg)s; font-size: 0.88em; }
+.head label { color: %(mfg)s; font-size: 0.82em; font-weight: 700; }
+.h1 { font-family: Epilogue, sans-serif; font-size: 1.4em; font-weight: 700; }
+.big { font-family: Epilogue, sans-serif; font-size: 1.7em; font-weight: 700; }
+.card { background: %(card)s; border: 1px solid %(border)s; border-radius: 10px; padding: 12px 16px; }
+.key { background: %(muted)s; border: 1px solid %(border)s; border-radius: 4px; padding: 1px 6px; font-size: 0.85em; }
+.ring { color: %(ring)s; } .ok { color: %(ok)s; } .warn { color: %(warn)s; }
+.link { color: %(link)s; } .danger { color: %(danger)s; } .mfg { color: %(mfg)s; }
+button { background: %(muted)s; color: %(fg)s; border: 1px solid %(border)s; border-radius: 6px;
+  box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; padding: 4px 12px; min-height: 20px;
+  transition: background 120ms; }
+button:hover { background: %(soft)s; }
+button:disabled { color: %(mfg)s; background: transparent; }
+button.primary { background: %(fg)s; color: %(ink)s; }
+button.primary:hover { background: %(white)s; }
+button.primary:disabled { background: transparent; color: %(mfg)s; }
+button.flat { background: transparent; border-color: transparent; padding: 2px 6px; }
+button.search { color: %(mfg)s; border-color: %(mfg)s; background: %(card)s; }
+entry, spinbutton, textview, textview text { background: %(card)s; color: %(fg)s; }
+entry, spinbutton { border: 1px solid %(mfg)s; border-radius: 6px; box-shadow: none; }
+entry:focus, spinbutton:focus { border-color: %(ring)s; }
+entry.error { border-color: %(danger)s; }
+spinbutton button { border: none; border-radius: 0; }
+check { background: %(card)s; border: 1px solid %(mfg)s; box-shadow: none; color: %(white)s; }
+check:checked { background: %(select)s; border-color: %(link)s; }
+notebook, notebook stack { background: %(bg)s; }
+notebook header { background: %(subtle)s; border-color: %(border)s; }
+notebook tab { background: transparent; color: %(mfg)s; padding: 4px 8px; border: none; }
+notebook tab:checked { background: %(bg)s; color: %(fg)s; box-shadow: inset 0 -2px %(primary)s; }
+paned > separator { background: %(border)s; background-image: none; min-width: 1px; min-height: 1px; padding: 0; margin: 0; }
+.term { border: 1px solid transparent; } .term.active { border-color: %(primary)s; }
+levelbar trough { background: %(muted)s; border: none; border-radius: 3px; padding: 0; }
+levelbar block { border: none; border-radius: 3px; min-height: 6px; }
+levelbar block.filled { background: %(primary)s; } levelbar block.empty { background: transparent; }
+levelbar.warn block.filled { background: %(warn)s; } levelbar.danger block.filled { background: %(danger)s; }
+.toast { background: %(card)s; border-top: 2px solid %(ok)s; padding: 8px 16px; }
+.toast.error { border-color: %(danger)s; }
+menu { background: %(card)s; color: %(fg)s; }
+""" % T

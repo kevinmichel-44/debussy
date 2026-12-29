@@ -10,20 +10,11 @@ Python système + GTK 3 + VTE (le moteur de gnome-terminal). Pas d'Electron, pas
 ./install.sh --uninstall
 ```
 
-## Raccourcis
+## Utiliser
 
-| Touches | Action |
-|---|---|
-| Ctrl+Maj+N | Nouvelle session (dossier, modèle, effort, nom, worktree) |
-| Ctrl+Maj+T | Nouveau shell |
-| Ctrl+Maj+D / E | Diviser à droite / en bas |
-| Ctrl+Maj+J | Session suivante à lire, en attente ou prête |
-| Ctrl+Maj+H / G | Accueil / Worktrees |
-| Ctrl+Maj+W | Fermer le panneau |
-| Ctrl+Maj+C / V / F | Copier / Coller / Chercher |
-| Ctrl+PgPréc / PgSuiv | Changer d'onglet |
-| Ctrl++ / Ctrl+- / F11 | Zoom / plein écran |
-| Ctrl+clic | Ouvrir un lien |
+- **Ctrl+Maj+P** trouve tout : commandes, sessions en cours ou passées, worktrees.
+- **F1** affiche tous les raccourcis. **Ctrl+Maj+J** ouvre la prochaine session à traiter.
+- Les sessions sont triées par urgence. Chaque statut a une forme, une couleur et un mot.
 
 ## Limites
 
@@ -35,7 +26,8 @@ Python système + GTK 3 + VTE (le moteur de gnome-terminal). Pas d'Electron, pas
 
 ## Fichiers
 
-- `core.py` : données. `app.py` : interface. `test_core.py` : tests (`/usr/bin/python3 test_core.py`).
+- `core.py` : données. `app.py` : fenêtre. `terminal.py`, `dialogs.py`, `widgets.py`, `theme.py` : ses briques.
+- Tests : `/usr/bin/python3 -m unittest`.
 - `~/.config/cc-home/config.json` : budgets, zoom, `roots` (dossiers où chercher les dépôts).
 - `~/.local/state/cc-home/` : coûts relevés, dernières sessions ouvertes.
 - `openspec/` : spécifications.

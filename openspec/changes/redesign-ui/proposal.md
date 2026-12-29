@@ -27,4 +27,4 @@ None.
 
 ## Impact
 
-Changes `app.py`, and adds a contrast test in `test_app.py`. The data layer, the recorded costs and the configuration keys stay the same. Rollback: revert the commit.
+Splits `app.py` into `app.py`, `terminal.py`, `dialogs.py`, `widgets.py` and `theme.py`, and adds a contrast test in `test_app.py`. The data layer, the recorded costs and the configuration keys stay the same. Rollback: revert the commit.

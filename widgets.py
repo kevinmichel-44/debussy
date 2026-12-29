@@ -1,0 +1,183 @@
+"""Petites briques GTK partagées par les pages."""
+import os
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import gi
+
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
+
+import core  # noqa: E402
+import theme  # noqa: E402
+
+POOL = ThreadPoolExecutor(4)
+
+
+def rgba(h):
+    c = Gdk.RGBA()
+    c.parse(h)
+    return c
+
+
+def add_classes(w, *classes):
+    for c in filter(None, classes):
+        w.get_style_context().add_class(c)
+    return w
+
+
+def set_class(w, on, *classes):
+    """Garde une seule classe parmi classes : on, ou aucune."""
+    for c in classes:
+        w.get_style_context().remove_class(c)
+    return add_classes(w, on)
+
+
+def label(text="", *classes, wrap=False, lines=0):
+    lb = Gtk.Label(label=text, xalign=0)
+    lb.set_ellipsize(Pango.EllipsizeMode.END if not wrap or lines else Pango.EllipsizeMode.NONE)
+    lb.set_line_wrap(wrap)
+    lb.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+    if lines:
+        lb.set_lines(lines)
+    return add_classes(lb, *classes)
+
+
+def icon(name, *classes):
+    return add_classes(Gtk.Image.new_from_icon_name(name, Gtk.IconSize.MENU), *classes)
+
+
+def status_icon(name):
+    ic, color, word = theme.status(name)
+    w = icon(ic, color)
+    w.get_accessible().set_name(word)
+    return w
+
+
+def box(vertical=True, spacing=0, *children):
+    b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL, spacing=spacing)
+    for c in children:
+        b.pack_start(c, False, False, 0)
+    return b
+
+
+def spread(left, *right, spacing=8):
+    """left prend la place libre, right reste à droite, dans l'ordre de lecture."""
+    b = box(False, spacing)
+    b.pack_start(left, True, True, 0)
+    for w in right:
+        b.pack_start(w, False, False, 0)
+    return b
+
+
+def button(text, cb, *classes, tip=None, icon_name=None, name=None):
+    b = Gtk.Button.new_from_icon_name(icon_name, Gtk.IconSize.MENU) if icon_name else Gtk.Button(label=text)
+    b.connect("clicked", lambda *_: cb())
+    b.set_tooltip_text(tip)
+    b.set_valign(Gtk.Align.CENTER)
+    if name or icon_name:
+        b.get_accessible().set_name(name or tip or text)
+    return add_classes(b, *classes)
+
+
+def scrolled(child):
+    s = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+    s.add(child)
+    return s
+
+
+def row(child, *classes, action=None, **attrs):
+    r = Gtk.ListBoxRow(activatable=bool(action), selectable=bool(action))
+    r.action = action
+    for k, v in attrs.items():
+        setattr(r, k, v)
+    r.add(child)
+    return add_classes(r, *classes)
+
+
+class List(Gtk.ListBox):
+    """Liste dont l'état vide, en chargement ou en erreur s'explique toujours."""
+
+    def __init__(self, **props):
+        super().__init__(**props)
+        self.text = label("", "dim", wrap=True)
+        self.text.set_justify(Gtk.Justification.CENTER)
+        self.text.set_xalign(0.5)
+        self.act = Gtk.Button(halign=Gtk.Align.CENTER, no_show_all=True)
+        self.act.connect("clicked", lambda *_: self.cb and self.cb())
+        self.cb = None
+        ph = box(True, 12, self.text, self.act)
+        ph.set_border_width(24)
+        ph.show_all()
+        self.set_placeholder(ph)
+        self.connect("row-activated", lambda _, r: r.action and r.action())
+
+    def clear(self):
+        for c in self.get_children():
+            c.destroy()
+
+    def state(self, text, action="", cb=None):
+        """Vide la liste et affiche text, avec un bouton facultatif."""
+        self.clear()
+        self.empty(text, action, cb)
+
+    def empty(self, text, action="", cb=None):
+        self.text.set_text(text)
+        self.act.set_label(action)
+        self.act.set_visible(bool(action))
+        self.cb = cb
+
+    def fill(self, rows):
+        self.clear()
+        for r in rows:
+            self.add(r)
+        self.show_all()
+
+
+def background(work, done):
+    """Exécute work dans un thread, puis done(résultat, erreur) dans le thread GTK."""
+    def finish(r, e):
+        done(r, e)
+        return False
+
+    def run():
+        try:
+            r, e = work(), None
+        except Exception as ex:
+            r, e = None, ex
+            print(f"cc-home: {ex!r}", file=sys.stderr)
+        GLib.idle_add(finish, r, e)
+    POOL.submit(run)
+
+
+def level(pct):
+    return "danger" if pct >= 80 else "warn" if pct >= 50 else ""
+
+
+def usd(v):
+    return f"{v:.2f} $".replace(".", ",")
+
+
+def duration(s):
+    s = max(0, int(s))
+    return f"{s // 86400} j {s % 86400 // 3600} h" if s >= 86400 else f"{s // 3600} h {s % 3600 // 60:02d}"
+
+
+def short_age(ts):
+    s = max(0, time.time() - ts)
+    return "" if s < 60 else f"{int(s // 60)} min" if s < 3600 else f"{int(s // 3600)} h" if s < 86400 else f"{int(s // 86400)} j"
+
+
+def ago(ts):
+    a = short_age(ts)
+    return f"il y a {a}" if a else "à l'instant"
+
+
+def tilde(p):
+    return "~" + p[len(core.HOME):] if core.inside(p, core.HOME) else p
+
+
+def basename(p):
+    return os.path.basename(p.rstrip("/")) or p
