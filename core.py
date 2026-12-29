@@ -18,6 +18,7 @@ DEFAULTS = {
     "daily_budget_usd": 0,  # 0 = pas d'alerte
     "session_budget_usd": 0,
     "font_scale": 1.0,
+    "github": True,
 }
 TAIL = 256 * 1024
 

@@ -1,0 +1,120 @@
+"""Pull requests liées aux sessions. Lecture seule, par la connexion gh de l'utilisateur."""
+import json
+import os
+import re
+import subprocess
+import time
+
+URL = re.compile(r"https://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)")
+FAILED = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"}
+FIELDS = """... on PullRequest { number title state isDraft url headRefOid repository { nameWithOwner }
+ reviewThreads(first: 100) { nodes { isResolved } }
+ commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { nodes { __typename
+ ... on CheckRun { name status conclusion } ... on StatusContext { context state } } } } } } } }"""
+MIN_DELAY, MAX_DELAY = 60, 900
+
+_seen = {}  # transcript : (octets lus, {url: rang})
+
+
+def links(path):
+    """URL des PR d'un transcript, la dernière citée d'abord. Ne relit que ce qui a été ajouté."""
+    size = os.path.getsize(path)
+    done, urls = _seen.get(path, (0, {}))
+    if size < done:
+        done, urls = 0, {}
+    if size > done:
+        urls = dict(urls)
+        with open(path, "rb") as f:
+            f.seek(done)
+            for line in f:
+                if not line.endswith(b"\n"):
+                    break  # ligne en cours d'écriture, lue la prochaine fois
+                done += len(line)
+                if b'"type":"pr-link"' not in line:
+                    continue
+                try:
+                    url = json.loads(line).get("prUrl") or ""
+                except ValueError:
+                    continue
+                if URL.fullmatch(url):
+                    urls.pop(url, None)
+                    urls[url] = True
+        _seen[path] = (done, urls)
+    return list(reversed(urls))
+
+
+def graphql(query):
+    r = subprocess.run(["gh", "api", "graphql", "-f", f"query={query}"], capture_output=True, text=True, timeout=30)
+    try:
+        data = json.loads(r.stdout).get("data")
+    except ValueError:
+        data = None
+    if not data:  # une PR inaccessible donne une erreur partielle : les autres restent lisibles
+        raise RuntimeError(r.stderr.strip().split("\n")[0] or "réponse GitHub illisible")
+    return data
+
+
+def parse(node):
+    commits = node["commits"]["nodes"]
+    roll = commits[0]["commit"]["statusCheckRollup"] if commits else None
+    failing = [c.get("name") or c.get("context") for c in (roll or {}).get("contexts", {}).get("nodes", [])
+               if (c.get("conclusion") or c.get("state")) in FAILED]
+    ci = "" if not roll else {"SUCCESS": "passed", "FAILURE": "failed", "ERROR": "failed"}.get(roll["state"], "pending")
+    state = "draft" if node["state"] == "OPEN" and node["isDraft"] else node["state"].lower()
+    return {"url": node["url"], "number": node["number"], "title": node["title"], "repo": node["repository"]["nameWithOwner"],
+            "state": state, "head": node["headRefOid"], "ci": ci, "failing": failing,
+            "threads": sum(not t["isResolved"] for t in node["reviewThreads"]["nodes"])}
+
+
+def fetch(urls):
+    out = {}
+    for i in range(0, len(urls), 20):
+        part = [u for u in urls[i:i + 20] if URL.fullmatch(u)]
+        data = graphql("query {" + " ".join(f'p{n}: resource(url: "{u}") {{ {FIELDS} }}' for n, u in enumerate(part)) + "}")
+        out.update({u: parse(data[f"p{n}"]) for n, u in enumerate(part) if data.get(f"p{n}")})
+    return out
+
+
+def is_open(pr):
+    return pr["state"] in ("open", "draft")
+
+
+class Tracker:
+    """Dernier état connu des PR, et quand le redemander."""
+
+    def __init__(self, get=fetch):
+        self.get, self.data, self.missing = get, {}, set()
+        self.at, self.next, self.delay, self.error = 0, 0, MIN_DELAY, ""
+
+    def due(self, urls, now=None):
+        """PR à demander maintenant. Une PR fermée ou inaccessible n'est demandée qu'une fois."""
+        now = now or time.time()
+        new = [u for u in urls if u not in self.data and u not in self.missing]
+        if self.error or not new:
+            return [] if now < self.next else new + [u for u in urls if u in self.data and is_open(self.data[u])]
+        return new
+
+    def poll(self, urls, now=None):
+        """Demande urls et rend les PR dont la CI vient de finir."""
+        now = now or time.time()
+        try:
+            fresh = self.get(urls)
+        except Exception as e:  # le dernier état connu reste affiché, avec son âge
+            self.error, self.delay = str(e), min(self.delay * 2, MAX_DELAY) if self.error else MIN_DELAY * 2
+            self.next = now + self.delay
+            return []
+        ended = []
+        for u, pr in fresh.items():
+            old = self.data.get(u)
+            if old and pr["ci"] in ("passed", "failed") and (old["ci"], old["head"]) != (pr["ci"], pr["head"]):
+                ended.append(pr)
+        self.missing |= set(urls) - set(fresh)
+        self.data.update(fresh)
+        self.error, self.delay, self.at, self.next = "", MIN_DELAY, now, now + MIN_DELAY
+        return ended
+
+    def view(self, urls):
+        """PR connues, ouvertes d'abord. Les autres gardent leur lien."""
+        found = [self.data.get(u) or {"url": u, "number": int(u.rsplit("/", 1)[1]), "title": "", "state": "", "ci": "",
+                                      "repo": "/".join(URL.fullmatch(u).group(1, 2)), "failing": [], "threads": 0} for u in urls]
+        return sorted(found, key=lambda p: {"open": 0, "draft": 0, "": 1}.get(p["state"], 2))

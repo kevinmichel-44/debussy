@@ -13,6 +13,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
 import core  # noqa: E402
 import dialogs  # noqa: E402
+import prs  # noqa: E402
 import theme  # noqa: E402
 from terminal import SHELL, Pane  # noqa: E402
 from widgets import (List, add_classes, ago, background, basename, box, button, duration, icon, label, level,  # noqa: E402
@@ -32,6 +33,7 @@ class Window(Gtk.ApplicationWindow):
         self.infos, self.side_sig, self.refreshing, self.alerted = {}, None, False, set()
         self.previous = core.read_json(f"{core.STATE}/open.json", []) or []
         self.saved_open, self.toast_timer = None, 0
+        self.tracker, self.polling, self.links = prs.Tracker(), False, {}
         # (libellé, touches, action). Source unique du clavier, de la palette et de la fiche des raccourcis.
         self.commands = [
             ("Rechercher ou lancer", "ctrl+shift+p", self.palette),
@@ -257,8 +259,13 @@ class Window(Gtk.ApplicationWindow):
     def build_queue(self):
         self.queue, self.queue_sig = List(), None
         self.queue.state("Chargement des sessions…")
-        page = box(True, 16, label("À traiter", "h1"))
-        page.pack_start(scrolled(self.queue), True, True, 0)
+        self.pr_list, self.pr_sig = List(), None
+        self.pr_list.state("Aucune PR ouverte dans les sessions en cours.")
+        self.pr_note = label("", "dim", wrap=True)
+        lists = box(True, 16, label("À traiter", "h1"), self.queue,
+                    label("Pull requests ouvertes", "h1"), self.pr_note, self.pr_list)
+        page = box()
+        page.pack_start(scrolled(lists), True, True, 0)
         page.set_border_width(24)
         return add_classes(page, "page")
 
@@ -289,6 +296,56 @@ class Window(Gtk.ApplicationWindow):
             rows[-1].get_child().pack_start(body, True, True, 0)
         self.queue.refill(rows)
         self.queue.empty("Rien à traiter. Les sessions qui attendent une réponse ou ont fini apparaissent ici.")
+
+    # ── Pull requests ────────────────────────────────────────────────────────
+    def prs_of(self, s):
+        return self.tracker.view(self.links.get(s["sessionId"], []))
+
+    def poll_prs(self):
+        urls = list(dict.fromkeys(u for s in self.live for u in self.links.get(s["sessionId"], [])))
+        due = self.tracker.due(urls) if self.cfg["github"] and not self.polling else []
+        if not due:
+            return
+
+        def done(ended, err):
+            self.polling = False
+            for pr in ended or []:
+                name = theme.CI[pr["ci"]][2] + (f" : {', '.join(pr['failing'][:3])}" if pr["failing"] else "")
+                self.notify_user("ci-" + pr["url"], f"{pr['repo']} #{pr['number']}", f"{name}\n{pr['title']}")
+            self.refresh_side()
+            self.refresh_prs()
+        self.polling = True
+        background(lambda: self.tracker.poll(due), done)
+
+    def refresh_prs(self):
+        t, shown = self.tracker, {}
+        for s in self.live:
+            for pr in self.prs_of(s):
+                if prs.is_open(pr) or not pr["state"]:
+                    shown.setdefault(pr["url"], (pr, []))[1].append(self.name_of(s))
+        note = "Lecture de GitHub désactivée dans les réglages : liens seulement." if not self.cfg["github"] else \
+            f"GitHub ne répond pas : {t.error}. État relevé {ago(t.at) if t.at else 'jamais'}." if t.error else ""
+        self.pr_note.set_text(note)
+        self.pr_note.set_visible(bool(note))
+        sig = repr(shown)
+        if sig == self.pr_sig:
+            return
+        self.pr_sig = sig
+        self.pr_list.refill(self.pr_row(pr, names) for pr, names in shown.values())
+        self.pr_list.empty("Aucune PR ouverte dans les sessions en cours.")
+
+    def pr_row(self, pr, names):
+        ic, color, word = theme.CI.get(pr["ci"], ("radio-symbolic", "mfg", "Pas de CI" if pr["state"] else ""))
+        threads = f"{pr['threads']} fil(s) de review ouvert(s)" if pr["threads"] else ""
+        if pr["failing"]:
+            word += f" : {', '.join(pr['failing'][:3])}"
+        text = box(True, 2, label(f"{pr['repo']} #{pr['number']}  {pr['title']}"), label(" · ".join(filter(None, [
+            theme.PR_STATES.get(pr["state"], ""), word, threads, ", ".join(names)])), "dim"))
+        r = row(box(False, 12, icon(ic, color)), sid=pr["url"],
+                action=lambda: Gtk.show_uri_on_window(self, pr["url"], Gdk.CURRENT_TIME))
+        r.get_child().pack_start(text, True, True, 0)
+        r.set_tooltip_text(f"Ouvrir {pr['url']}")
+        return r
 
     # ── Worktrees ────────────────────────────────────────────────────────────
     def build_worktrees(self):
@@ -564,8 +621,11 @@ class Window(Gtk.ApplicationWindow):
         self.refreshing = True
 
         def work():
-            live = core.live_sessions()
-            return live, {s["sessionId"]: core.session_info(s["sessionId"]) for s in live}, core.usage_summary()
+            live, links = core.live_sessions(), {}
+            for s in live:
+                path = core.transcript_path(s["sessionId"])
+                links[s["sessionId"]] = prs.links(path)[:15] if path else []
+            return live, {s["sessionId"]: core.session_info(s["sessionId"]) for s in live}, core.usage_summary(), links
 
         def done(res, err):
             self.refreshing = False
@@ -573,10 +633,12 @@ class Window(Gtk.ApplicationWindow):
                 self.side_sig = None
                 return self.side.state(f"Sessions illisibles : {err}", "Réessayer", self.refresh)
             before = {s["sessionId"] for s in self.live}
-            self.live, self.infos, self.usage = res
+            self.live, self.infos, self.usage, self.links = res
             self.match_panes()
             self.refresh_side()
             self.refresh_queue()
+            self.refresh_prs()
+            self.poll_prs()
             self.refresh_tabs()
             self.refresh_budget()
             self.save_open()
@@ -627,13 +689,25 @@ class Window(Gtk.ApplicationWindow):
         cap = self.cfg["session_budget_usd"]
         return bool(cap and self.usage["sessions"].get(s["sessionId"], {}).get("last", 0) >= cap)
 
+    def pr_badge(self, s):
+        """(état de CI le plus urgent des PR ouvertes, résumé des PR)."""
+        found = [p for p in self.prs_of(s) if p["state"]]
+        ci = {p["ci"] for p in found if prs.is_open(p)}
+        lines = [f"PR {p['repo']} #{p['number']} : " + ", ".join(filter(None, [
+            theme.PR_STATES[p["state"]].lower(), theme.CI.get(p["ci"], ("", "", ""))[2], *p["failing"][:3]]))
+            for p in found if prs.is_open(p)]
+        closed = len(found) - len(lines)
+        return next((c for c in ("failed", "pending", "passed") if c in ci), ""), \
+            "\n".join(lines + ([f"{closed} PR mergée(s) ou fermée(s)"] if closed else []))
+
     def refresh_side(self):
         groups = {g: [] for g, _ in theme.GROUPS}
         for s in self.live:
             groups[theme.group(s["state"])].append(s)
         for g in groups.values():
             g.sort(key=lambda s: (s["state"] != "waiting", s.get("statusUpdatedAt") or 0))  # même ordre que la file
-        shown = {g: [(s, self.name_of(s), self.meta(s), short_age((s.get("statusUpdatedAt") or 0) / 1000), self.over_limit(s))
+        shown = {g: [(s, self.name_of(s), self.meta(s), short_age((s.get("statusUpdatedAt") or 0) / 1000), self.over_limit(s),
+                      self.pr_badge(s))
                      for s in ss] for g, ss in groups.items() if ss}
         sig = repr({g: [(s["sessionId"], s["state"], bool(s["pane"]), *x) for s, *x in v] for g, v in shown.items()})
         if sig == self.side_sig:
@@ -642,14 +716,16 @@ class Window(Gtk.ApplicationWindow):
         rows = []
         for g, items in shown.items():
             rows.append(row(label(f"{g} ({len(items)})"), "head"))
-            for s, name, meta, age, over in items:
-                top = spread(label(name), *([icon("dialog-warning-symbolic", "danger")] if over else []), label(age, "dim"), spacing=6)
+            for s, name, meta, age, over, badge in items:
+                signs = [icon("dialog-warning-symbolic", "danger")] if over else []
+                signs += [icon(*theme.CI[badge[0]][:2])] if badge[0] else []
+                top = spread(label(name), *signs, label(age, "dim"), spacing=6)
                 place = "" if s["pane"] else "Arrière-plan" if s.get("jobId") else "Autre terminal"
                 r = row(box(False, 8, status_icon(s["state"])), sid=s["sessionId"],
                         action=lambda s=s: self.open_session(s))
                 r.get_child().pack_start(box(True, 2, top, label(meta, "dim")), True, True, 0)
                 r.set_tooltip_text("\n".join(filter(None, [name, meta, tilde(s.get("cwd") or ""), place,
-                                                           "Limite dépassée" if over else ""])))
+                                                           "Limite dépassée" if over else "", badge[1]])))
                 rows.append(r)
         self.side.refill(rows)
         self.side.empty("Aucune session en cours.", "Nouvelle session", self.new_session)

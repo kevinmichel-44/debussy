@@ -21,6 +21,12 @@ STATUS = {
     "idle": ("radio-symbolic", "ok", "Prête"),
     "ended": ("list-remove-symbolic", "mfg", "Terminée"),
 }
+CI = {
+    "passed": ("object-select-symbolic", "ok", "CI réussie"),
+    "failed": ("dialog-error-symbolic", "danger", "CI échouée"),
+    "pending": ("content-loading-symbolic", "ring", "CI en cours"),
+}
+PR_STATES = {"open": "Ouverte", "draft": "Brouillon", "merged": "Mergée", "closed": "Fermée"}
 GROUPS = (("À TRAITER", ("waiting", "unread")), ("EN COURS", ("busy", "shell")), ("PRÊTES", ("idle",)))
 
 
