@@ -5,7 +5,7 @@ from gi.repository import Gdk, Gtk
 
 import core
 import theme
-from widgets import List, add_classes, box, button, label, row, scrolled, spread, status_icon, tilde
+from widgets import List, add_classes, basename, box, button, label, row, scrolled, spread, status_icon, tilde
 
 MODELS = ["Par défaut", "opus", "sonnet", "haiku", "fable"]
 EFFORTS = ["Par défaut", "low", "medium", "high", "xhigh", "max"]
@@ -111,6 +111,17 @@ class Launch:
     def __init__(self, win, cwd, template=None):
         self.win = win
         self.d = dialog(win, "Nouvelle session Claude", "Lancer", width=600)
+        self.reuse_cb = None
+        self.story = Gtk.Entry(placeholder_text="facultatif : sc-123 ou URL Shortcut", activates_default=True)
+        self.story.connect("changed", lambda *_: self.apply_story())
+        self.auto = {}  # valeurs écrites par le champ Story, remplacées tant que l'utilisateur ne les change pas
+        self.reuse = box(False, 8)
+        self.reuse_text, self.reuse_go = label("", "warn", wrap=True), button("", lambda: self.reuse_cb())
+        self.reuse.pack_start(self.reuse_text, True, True, 0)
+        self.reuse.pack_start(self.reuse_go, False, False, 0)
+        self.reuse.show_all()
+        self.reuse.set_no_show_all(True)
+        self.reuse.hide()
         self.saved = Gtk.ComboBoxText()
         self.saved.connect("changed", lambda *_: self.apply(self.chosen()))
         self.forget = button("Supprimer", self.delete, tip="Supprimer ce modèle de session")
@@ -132,12 +143,56 @@ class Launch:
         body.add(grid(self.rows() + [("Dossier", self.folder), ("Modèle Claude", self.model), ("Effort", self.effort),
                                      ("Nom", self.name), ("Worktree", self.worktree), ("Premier message", area)]))
         body.add(label("Un champ {nom} dans le message est demandé au lancement.", "dim", wrap=True))
+        body.add(self.reuse)
         body.add(self.error)
         self.d.get_action_area().pack_start(button("Enregistrer comme modèle…", self.save), False, False, 0)
         self.fill_saved(template)
 
     def rows(self):
-        return [("Modèle de session", spread(self.saved, self.forget))]
+        return [("Story", self.story), ("Modèle de session", spread(self.saved, self.forget))]
+
+    # Story
+    def fill_auto(self, field, value):
+        buf = field.get_buffer() if isinstance(field, Gtk.TextView) else field
+        old = buf.get_text(*buf.get_bounds(), False) if isinstance(field, Gtk.TextView) else buf.get_text()
+        if old == self.auto.get(field, ""):
+            self.auto[field] = value
+            buf.set_text(value)
+
+    def apply_story(self):
+        text = self.story.get_text()
+        n = core.story_number(text)
+        if n and not core.in_repo(self.cwd) and core.in_repo(self.win.cfg["story_repo"] or "/"):
+            self.set_cwd(self.win.cfg["story_repo"])  # la story ne nomme pas son dépôt : le dernier utilisé
+        self.fill_auto(self.worktree, f"sc-{n}" if n else "")
+        self.fill_auto(self.name, f"sc-{n}" if n else "")
+        self.fill_auto(self.prompt, core.story_prompt(text) if n else "")
+        self.check()
+
+    def offer_reuse(self):
+        """Signale le travail déjà commencé sur la story : une session vivante, sinon un worktree du dépôt."""
+        n = core.story_number(self.story.get_text())
+        live = next((s for s in self.win.live if core.names_story(n, self.win.name_of(s), s.get("cwd"))), None) if n else None
+        trees = core.list_worktrees(self.cwd) if n and not live and core.in_repo(self.cwd) else []
+        tree = next((w for w in trees if core.names_story(n, w["branch"], basename(w["path"]))
+                     and not w["missing"] and w["path"] != self.cwd), None)
+        if live:
+            self.reuse_text.set_text(f"La session « {self.win.name_of(live)} » travaille déjà sur sc-{n}.")
+            self.reuse_go.set_label("Ouvrir la session")
+            self.reuse_cb = lambda: self.leave(live)
+        elif tree:
+            self.reuse_text.set_text(f"Un worktree existe déjà pour sc-{n} : {tilde(tree['path'])}")
+            self.reuse_go.set_label("Travailler dedans")
+            self.reuse_cb = lambda: self.use_tree(tree["path"])
+        self.reuse.set_visible(bool(live or tree))
+
+    def leave(self, session):
+        self.d.response(Gtk.ResponseType.CANCEL)
+        self.win.open_session(session)
+
+    def use_tree(self, path):
+        self.worktree.set_text("")
+        self.set_cwd(path)
 
     # Modèles de session
     def fill_saved(self, current=None):
@@ -189,6 +244,8 @@ class Launch:
         self.check()
 
     def problem(self):
+        if self.story.get_text().strip() and not core.story_number(self.story.get_text()):
+            return "Ce n'est pas une story. Écris sc-123, 123 ou l'URL Shortcut."
         if not os.path.isdir(self.cwd):
             return f"Le dossier {tilde(self.cwd)} n'existe plus. Choisis-en un autre."
         if self.worktree.get_text().strip() and not core.in_repo(self.cwd):
@@ -198,6 +255,7 @@ class Launch:
     def check(self):
         text = self.problem()
         self.error.set_text(text)
+        self.offer_reuse()
         self.d.set_response_sensitive(Gtk.ResponseType.OK, not text)
 
     def values(self):
@@ -213,6 +271,8 @@ class Launch:
         self.name.grab_focus()
         ok = self.d.run() == Gtk.ResponseType.OK
         out = self.values() if ok else None
+        if out and self.story.get_text().strip():
+            self.win.set_cfg("story_repo", core.main_repo(self.cwd))
         self.d.destroy()
         return out
 
