@@ -5,7 +5,7 @@ from gi.repository import Gdk, Gtk
 
 import core
 import theme
-from widgets import List, add_classes, box, label, row, scrolled, spread, status_icon, tilde
+from widgets import List, add_classes, box, button, label, row, scrolled, spread, status_icon, tilde
 
 MODELS = ["Par défaut", "opus", "sonnet", "haiku", "fable"]
 EFFORTS = ["Par défaut", "low", "medium", "high", "xhigh", "max"]
@@ -78,29 +78,139 @@ def grid(rows):
     return g
 
 
-class Launch:
-    """Dialogue de lancement. run() rend {cwd, model, effort, name, worktree} ou None."""
+def ask(win, title, fields, verb, preview=None):
+    """Demande une valeur par champ. Rend {champ: valeur} ou None."""
+    d = dialog(win, title, verb)
+    entries = {f: Gtk.Entry(activates_default=True) for f in fields}
+    area = d.get_content_area()
+    area.set_spacing(8)
+    area.add(grid(entries.items()))
+    values = {}
 
-    def __init__(self, win, cwd):
+    def update(*_):
+        values.update({f: e.get_text() for f, e in entries.items()})
+        d.set_response_sensitive(Gtk.ResponseType.OK, all(v.strip() for v in values.values()))
+        if preview:
+            shown.set_text(preview(values))
+    if preview:
+        shown = label("", wrap=True, lines=8)
+        area.add(label("Message envoyé", "dim"))
+        area.add(shown)
+    for e in entries.values():
+        e.connect("changed", update)
+    update()
+    d.show_all()
+    ok = d.run() == Gtk.ResponseType.OK
+    d.destroy()
+    return values if ok else None
+
+
+class Launch:
+    """Dialogue de lancement. run() rend {cwd, model, effort, name, worktree, prompt} ou None."""
+
+    def __init__(self, win, cwd, template=None):
         self.win = win
-        self.d = dialog(win, "Nouvelle session Claude", "Lancer")
+        self.d = dialog(win, "Nouvelle session Claude", "Lancer", width=600)
+        self.saved = Gtk.ComboBoxText()
+        self.saved.connect("changed", lambda *_: self.apply(self.chosen()))
+        self.forget = button("Supprimer", self.delete, tip="Supprimer ce modèle de session")
         self.folder = Gtk.FileChooserButton(title="Dossier", action=Gtk.FileChooserAction.SELECT_FOLDER)
         self.folder.set_filename(cwd)
+        self.cwd = cwd
+        self.folder.connect("file-set", lambda *_: self.set_cwd(self.folder.get_filename()))
         self.model, self.effort = combo(MODELS), combo(EFFORTS)
         self.name = Gtk.Entry(placeholder_text="facultatif", activates_default=True)
         self.worktree = Gtk.Entry(placeholder_text="facultatif : crée un worktree isolé", activates_default=True)
-        self.body = self.d.get_content_area()
-        self.body.add(grid((("Dossier", self.folder), ("Modèle", self.model), ("Effort", self.effort),
-                            ("Nom", self.name), ("Worktree", self.worktree))))
+        self.worktree.connect("changed", lambda *_: self.check())
+        self.prompt = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False, left_margin=8, right_margin=8,
+                                   top_margin=8, bottom_margin=8)
+        area = scrolled(self.prompt)
+        area.set_min_content_height(80)
+        self.error = label("", "danger", wrap=True)
+        body = self.d.get_content_area()
+        body.set_spacing(8)
+        body.add(grid(self.rows() + [("Dossier", self.folder), ("Modèle Claude", self.model), ("Effort", self.effort),
+                                     ("Nom", self.name), ("Worktree", self.worktree), ("Premier message", area)]))
+        body.add(label("Un champ {nom} dans le message est demandé au lancement.", "dim", wrap=True))
+        body.add(self.error)
+        self.d.get_action_area().pack_start(button("Enregistrer comme modèle…", self.save), False, False, 0)
+        self.fill_saved(template)
+
+    def rows(self):
+        return [("Modèle de session", spread(self.saved, self.forget))]
+
+    # Modèles de session
+    def fill_saved(self, current=None):
+        self.saved.remove_all()
+        self.saved.append_text("Aucun")
+        titles = [t["title"] for t in self.win.cfg["templates"]]
+        for t in titles:
+            self.saved.append_text(t)
+        self.saved.set_active(titles.index(current) + 1 if current in titles else 0)
+
+    def chosen(self):
+        n = self.saved.get_active()
+        return self.win.cfg["templates"][n - 1] if n > 0 else None
+
+    def apply(self, t):
+        self.forget.set_sensitive(bool(t))
+        if not t:
+            return
+        if t.get("cwd"):
+            self.set_cwd(t["cwd"])
+        self.model.set_active(MODELS.index(t["model"]) if t.get("model") in MODELS else 0)
+        self.effort.set_active(EFFORTS.index(t["effort"]) if t.get("effort") in EFFORTS else 0)
+        self.name.set_text(t.get("name", ""))
+        self.worktree.set_text(t.get("worktree", ""))
+        self.prompt.get_buffer().set_text(t.get("prompt", ""))
+
+    def save(self):
+        cur = self.chosen()
+        got = ask(self.d, "Enregistrer comme modèle", ["Nom du modèle"], "Enregistrer")
+        if got:
+            title = got["Nom du modèle"].strip()
+            if any(t["title"] == title for t in self.win.cfg["templates"]) and (not cur or cur["title"] != title) and not confirm(
+                    self.d, "Remplacer ce modèle ?", f"« {title} » existe déjà.", "Remplacer"):
+                return
+            self.win.set_cfg("templates", core.save_template(self.win.cfg["templates"], title, self.values()))
+            self.fill_saved(title)
+
+    def delete(self):
+        t = self.chosen()
+        if t and confirm(self.d, "Supprimer ce modèle ?", f"« {t['title']} » disparaît de la liste.", "Supprimer"):
+            self.win.set_cfg("templates", [x for x in self.win.cfg["templates"] if x is not t])
+            self.fill_saved()
+
+    # Valeurs
+    def set_cwd(self, path):
+        self.cwd = path or core.HOME
+        if os.path.isdir(self.cwd):
+            self.folder.set_filename(self.cwd)
+        self.check()
+
+    def problem(self):
+        if not os.path.isdir(self.cwd):
+            return f"Le dossier {tilde(self.cwd)} n'existe plus. Choisis-en un autre."
+        if self.worktree.get_text().strip() and not core.in_repo(self.cwd):
+            return "Un worktree demande un dossier qui est dans un dépôt git."
+        return ""
+
+    def check(self):
+        text = self.problem()
+        self.error.set_text(text)
+        self.d.set_response_sensitive(Gtk.ResponseType.OK, not text)
 
     def values(self):
         def pick(c):
             return c.get_active_text() if c.get_active() > 0 else ""
-        return {"cwd": self.folder.get_filename() or core.HOME, "model": pick(self.model), "effort": pick(self.effort),
-                "name": self.name.get_text().strip(), "worktree": self.worktree.get_text().strip()}
+        buf = self.prompt.get_buffer()
+        return {"cwd": self.cwd, "model": pick(self.model), "effort": pick(self.effort), "name": self.name.get_text().strip(),
+                "worktree": self.worktree.get_text().strip(), "prompt": buf.get_text(*buf.get_bounds(), False).strip()}
 
     def run(self):
+        self.check()
         self.d.show_all()
+        self.name.grab_focus()
         ok = self.d.run() == Gtk.ResponseType.OK
         out = self.values() if ok else None
         self.d.destroy()

@@ -3,6 +3,7 @@
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -21,6 +22,7 @@ DEFAULTS = {
     "context_tokens": 300_000,
     "font_scale": 1.0,
     "github": True,
+    "templates": [],
 }
 TAIL = 256 * 1024
 
@@ -199,6 +201,29 @@ def short_model(m):
     return " ".join(filter(None, [parts[0].capitalize(), ".".join(nums)]))
 
 
+# ── Lancement ────────────────────────────────────────────────────────────────
+def prompt_fields(prompt):
+    """Champs {nom} d'un premier message, sans doublon, dans l'ordre."""
+    return list(dict.fromkeys(re.findall(r"\{(\w+)\}", prompt)))
+
+
+def fill_prompt(prompt, values):
+    """Remplace les champs en une passe : une valeur qui contient {x} reste du texte."""
+    return re.sub(r"\{(\w+)\}", lambda m: values.get(m[1], m[0]), prompt)
+
+
+def launch_args(v):
+    """Options de claude. La forme --option=valeur et -- gardent comme texte une saisie qui commence par un tiret."""
+    args = [f"--{k}={v[k]}" for k in ("model", "effort", "name", "worktree") if v.get(k)]
+    return args + (["--", v["prompt"]] if v.get("prompt") else [])
+
+
+def save_template(templates, name, v):
+    """Ajoute ou remplace le modèle name."""
+    kept = {k: v[k] for k in ("cwd", "model", "effort", "name", "worktree", "prompt") if v.get(k)}
+    return sorted([t for t in templates if t["title"] != name] + [{"title": name, **kept}], key=lambda t: fold(t["title"]))
+
+
 # ── Coûts ────────────────────────────────────────────────────────────────────
 def usage_path(sid):
     return f"{STATE}/usage/{os.path.basename(sid)}.json"
@@ -294,6 +319,14 @@ def find_repos(roots):
         for pat in ("*/.git", "*/*/.git"):
             out.update(os.path.dirname(g) for g in glob.glob(f"{root}/{pat}") if os.path.isdir(g))
     return sorted(out, key=lambda p: os.path.basename(p).lower())
+
+
+def in_repo(path):
+    while not os.path.exists(os.path.join(path, ".git")):
+        if path == os.path.dirname(path):
+            return False
+        path = os.path.dirname(path)
+    return True
 
 
 def list_worktrees(repo):

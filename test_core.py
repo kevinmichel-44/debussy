@@ -36,6 +36,23 @@ class Usage(unittest.TestCase):
         self.assertEqual(list(core.usage_summary()["limits"]), ["seven_day"])
 
 
+class Launch(unittest.TestCase):
+    def test_fields(self):
+        self.assertEqual(core.prompt_fields("PR {pr} de {repo}, puis {pr}"), ["pr", "repo"])
+        self.assertEqual(core.fill_prompt("Relis {pr} {x}", {"pr": "$(id) \\1 {x}", "x": "'\""}), "Relis $(id) \\1 {x} '\"")
+
+    def test_args_stay_text(self):
+        out = subprocess.check_output(["bash", "-c", 'printf "%s\\n" "$@"', "x", *core.launch_args(
+            {"cwd": "/", "name": "-n $HOME", "prompt": "--help `id` \"a\""})], text=True)
+        self.assertEqual(out, '--name=-n $HOME\n--\n--help `id` "a"\n')
+
+    def test_save_replaces_by_title(self):
+        one = core.save_template([], "Revue", {"cwd": "/a", "model": "", "prompt": "x"})
+        self.assertEqual(one, [{"title": "Revue", "cwd": "/a", "prompt": "x"}])
+        self.assertEqual(len(core.save_template(one, "Revue", {"cwd": "/b"})), 1)
+        self.assertEqual([t["title"] for t in core.save_template(one, "État", {})], ["État", "Revue"])
+
+
 class Limits(unittest.TestCase):
     CFG = {"session_budget_usd": 5, "context_pct": 80, "context_tokens": 300_000}
 
