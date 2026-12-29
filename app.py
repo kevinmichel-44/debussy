@@ -21,7 +21,8 @@ from widgets import (List, add_classes, ago, background, basename, box, button, 
                      row, scrolled, set_class, short_age, size, spread, status_icon, tilde, usd)
 
 APP_ID = "io.github.cc_home"
-PAGES = (("queue", "À traiter", "view-list-bullet-symbolic"), ("home", "Accueil", "user-home-symbolic"), ("worktrees", "Worktrees", "folder-symbolic"),
+PAGES = (("queue", "À traiter", "view-list-bullet-symbolic"), ("home", "Accueil", "user-home-symbolic"),
+         ("worktrees", "Worktrees", "folder-symbolic"),
          ("terminals", "Terminaux", "utilities-terminal-symbolic"))
 
 
@@ -343,7 +344,8 @@ class Window(Gtk.ApplicationWindow):
             head = " · ".join(filter(None, [theme.status(state)[2], age, place, tilde(s.get("cwd") or "")]))
             body = box(True, 4, label(name), label(head, "dim"))
             if why:
-                body.pack_start(label("\n".join(x for x in why.split("\n") if x.strip())[:600], wrap=True, lines=3), False, False, 0)
+                text = "\n".join(x for x in why.split("\n") if x.strip())[:600]
+                body.pack_start(label(text, wrap=True, lines=3), False, False, 0)
             rows.append(row(box(False, 12, status_icon(state)), sid=s["sessionId"], action=lambda s=s: self.open_session(s)))
             rows[-1].get_child().pack_start(body, True, True, 0)
         self.queue.refill(rows)
@@ -868,7 +870,9 @@ class Window(Gtk.ApplicationWindow):
     def meta(self, s):
         """Deuxième ligne d'une session : statut, modèle, contexte, effort."""
         i, u = self.infos.get(s["sessionId"], {}), self.usage["sessions"].get(s["sessionId"], {})
-        ctx = f"{u['context_pct']:.0f} %" if u.get("context_pct") is not None else f"{i['context'] // 1000}k" if i.get("context") else ""
+        ctx = f"{i['context'] // 1000}k" if i.get("context") else ""
+        if u.get("context_pct") is not None:
+            ctx = f"{u['context_pct']:.0f} %"
         return " · ".join(filter(None, [theme.status(s["state"])[2], core.short_model(i.get("model")), ctx and f"ctx {ctx}",
                                         i.get("effort")]))
 
@@ -964,7 +968,8 @@ class Window(Gtk.ApplicationWindow):
                 card(k, "—", 0, "Connue après un message envoyé ici.")
                 continue
             pct = float(w.get("used_percentage") or 0)
-            card(k, f"{pct:.0f} %", pct, f"Réinitialisée dans {duration(w['resets_at'] - time.time())}.\nRelevé {ago(u['limits_at'])}.")
+            card(k, f"{pct:.0f} %", pct, f"Réinitialisée dans {duration(w['resets_at'] - time.time())}.\n"
+                 f"Relevé {ago(u['limits_at'])}.")
             head.append(f"{short} {pct:.0f} %")
         day, week, budget = u["today"], u["week"], self.cfg["daily_budget_usd"]
         for k, v, limit, note in (("today", day, budget, "Aucun budget défini."),
