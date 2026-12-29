@@ -19,7 +19,7 @@ from widgets import (List, add_classes, ago, background, basename, box, button, 
                      row, scrolled, set_class, short_age, spread, status_icon, tilde, usd)
 
 APP_ID = "io.github.cc_home"
-PAGES = (("home", "Accueil", "user-home-symbolic"), ("worktrees", "Worktrees", "folder-symbolic"),
+PAGES = (("queue", "À traiter", "view-list-bullet-symbolic"), ("home", "Accueil", "user-home-symbolic"), ("worktrees", "Worktrees", "folder-symbolic"),
          ("terminals", "Terminaux", "utilities-terminal-symbolic"))
 
 
@@ -38,6 +38,7 @@ class Window(Gtk.ApplicationWindow):
             ("Nouvelle session", "ctrl+shift+n", self.new_session),
             ("Nouveau shell", "ctrl+shift+t", self.new_shell),
             ("Session suivante à traiter", "ctrl+shift+j", self.next_session),
+            ("À traiter", "ctrl+shift+a", lambda: self.show_page("queue")),
             ("Accueil", "ctrl+shift+h", lambda: self.show_page("home")),
             ("Worktrees", "ctrl+shift+g", lambda: self.show_page("worktrees")),
             ("Terminaux", "ctrl+shift+l", lambda: self.show_page("terminals")),
@@ -78,6 +79,7 @@ class Window(Gtk.ApplicationWindow):
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
         self.stack.add_named(self.build_home(), "home")
+        self.stack.add_named(self.build_queue(), "queue")
         self.stack.add_named(self.build_worktrees(), "worktrees")
         self.stack.add_named(self.build_terminals(), "terminals")
 
@@ -88,6 +90,9 @@ class Window(Gtk.ApplicationWindow):
             first = first or b
             b.set_mode(False)
             b.add(box(True, 2, icon(ic), Gtk.Label(label=text)))
+            if name == "queue":
+                self.count = add_classes(Gtk.Label(halign=Gtk.Align.CENTER, no_show_all=True), "badge")
+                b.get_child().pack_start(self.count, False, False, 0)
             b.set_tooltip_text(next(f"{t} ({dialogs.keys_label(k)})" for t, k, _ in self.commands if t == text))
             b.connect("toggled", lambda w, n=name: w.get_active() and self.show_page(n))
             self.nav[name] = b
@@ -118,6 +123,7 @@ class Window(Gtk.ApplicationWindow):
         self.add(root)
         self.show_all()
         self.toast.hide()
+        self.show_page("home")
 
     def show_page(self, name):
         self.stack.set_visible_child_name(name)
@@ -246,6 +252,43 @@ class Window(Gtk.ApplicationWindow):
     @staticmethod
     def name_of(s):
         return s.get("name") or s["sessionId"][:8]
+
+    # ── À traiter ────────────────────────────────────────────────────────────
+    def build_queue(self):
+        self.queue, self.queue_sig = List(), None
+        self.queue.state("Chargement des sessions…")
+        page = box(True, 16, label("À traiter", "h1"))
+        page.pack_start(scrolled(self.queue), True, True, 0)
+        page.set_border_width(24)
+        return add_classes(page, "page")
+
+    def to_handle(self):
+        """Attentes d'abord, puis résultats non lus. La plus ancienne d'abord."""
+        rank = {"waiting": 0, "unread": 1}
+        return sorted((s for s in self.live if s["state"] in rank),
+                      key=lambda s: (rank[s["state"]], s.get("statusUpdatedAt") or 0))
+
+    def refresh_queue(self):
+        found = self.to_handle()
+        self.count.set_text(str(len(found)))
+        self.count.set_visible(bool(found))
+        shown = [(s, self.name_of(s), s["state"], short_age((s.get("statusUpdatedAt") or 0) / 1000),
+                  core.reason(s["state"], s.get("waitingFor"), self.infos.get(s["sessionId"], {}))) for s in found]
+        sig = repr([(s["sessionId"], *x) for s, *x in shown])
+        if sig == self.queue_sig:
+            return
+        self.queue_sig = sig
+        rows = []
+        for s, name, state, age, why in shown:
+            place = "" if s["pane"] else "Arrière-plan" if s.get("jobId") else "Autre terminal"
+            head = " · ".join(filter(None, [theme.status(state)[2], age, place, tilde(s.get("cwd") or "")]))
+            body = box(True, 4, label(name), label(head, "dim"))
+            if why:
+                body.pack_start(label("\n".join(x for x in why.split("\n") if x.strip())[:600], wrap=True, lines=3), False, False, 0)
+            rows.append(row(box(False, 12, status_icon(state)), sid=s["sessionId"], action=lambda s=s: self.open_session(s)))
+            rows[-1].get_child().pack_start(body, True, True, 0)
+        self.queue.refill(rows)
+        self.queue.empty("Rien à traiter. Les sessions qui attendent une réponse ou ont fini apparaissent ici.")
 
     # ── Worktrees ────────────────────────────────────────────────────────────
     def build_worktrees(self):
@@ -533,6 +576,7 @@ class Window(Gtk.ApplicationWindow):
             self.live, self.infos, self.usage = res
             self.match_panes()
             self.refresh_side()
+            self.refresh_queue()
             self.refresh_tabs()
             self.refresh_budget()
             self.save_open()
@@ -588,15 +632,13 @@ class Window(Gtk.ApplicationWindow):
         for s in self.live:
             groups[theme.group(s["state"])].append(s)
         for g in groups.values():
-            g.sort(key=lambda s: s.get("statusUpdatedAt") or 0)  # la plus ancienne attente d'abord
+            g.sort(key=lambda s: (s["state"] != "waiting", s.get("statusUpdatedAt") or 0))  # même ordre que la file
         shown = {g: [(s, self.name_of(s), self.meta(s), short_age((s.get("statusUpdatedAt") or 0) / 1000), self.over_limit(s))
                      for s in ss] for g, ss in groups.items() if ss}
         sig = repr({g: [(s["sessionId"], s["state"], bool(s["pane"]), *x) for s, *x in v] for g, v in shown.items()})
         if sig == self.side_sig:
             return
         self.side_sig = sig
-        cur = self.side.get_focus_child()
-        held, selected = getattr(cur, "sid", None), getattr(self.side.get_selected_row(), "sid", None)
         rows = []
         for g, items in shown.items():
             rows.append(row(label(f"{g} ({len(items)})"), "head"))
@@ -609,14 +651,8 @@ class Window(Gtk.ApplicationWindow):
                 r.set_tooltip_text("\n".join(filter(None, [name, meta, tilde(s.get("cwd") or ""), place,
                                                            "Limite dépassée" if over else ""])))
                 rows.append(r)
-        self.side.fill(rows)
+        self.side.refill(rows)
         self.side.empty("Aucune session en cours.", "Nouvelle session", self.new_session)
-        for r in rows:
-            sid = getattr(r, "sid", None)
-            if sid and sid == selected:
-                self.side.select_row(r)
-            if sid and sid == held:
-                r.grab_focus()
 
     def refresh_tabs(self):
         for n in range(self.nb.get_n_pages()):
@@ -707,10 +743,12 @@ class Window(Gtk.ApplicationWindow):
         dialogs.Palette(self, items).run_choice()
 
     def next_session(self):
-        rank = {"waiting": 0, "unread": 1, "idle": 2}
-        found = [p for p in self.panes if p.state() in rank and p is not self.visible_pane()]
+        """La première de la file dans cette fenêtre, sinon la prochaine session prête."""
+        here = self.visible_pane()
+        found = [s["pane"] for s in self.to_handle() if s["pane"]] + [p for p in self.panes if p.state() == "idle"]
+        found = [p for p in found if p in self.panes and p is not here]
         if found:
-            self.focus(min(found, key=lambda p: rank[p.state()]))
+            self.focus(found[0])
         else:
             self.say("Aucune autre session à traiter dans cette fenêtre.")
 

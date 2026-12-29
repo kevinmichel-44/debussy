@@ -1,4 +1,9 @@
-import os, subprocess, sys, tempfile, time, unittest
+import json
+import os
+import subprocess
+import tempfile
+import time
+import unittest
 from datetime import date
 
 T = tempfile.mkdtemp()
@@ -42,6 +47,37 @@ class Sessions(unittest.TestCase):
         self.assertEqual(core.short_model("claude-opus-5-6"), "Opus 5.6")
         self.assertEqual(core.short_model("claude-haiku-4-5-20251001"), "Haiku 4.5")
         self.assertEqual(core.short_model(""), "")
+
+
+class Reason(unittest.TestCase):
+    def info(self, *blocks):
+        os.makedirs(f"{T}/claude/projects/p", exist_ok=True)
+        path = f"{T}/claude/projects/p/{self.id()}.jsonl"
+        with open(path, "w") as f:
+            for role, b in blocks:
+                f.write(json.dumps({"type": role, "message": {"content": [b]}}) + "\n")
+        core._cache.clear()
+        return core.transcript_info(path)
+
+    ASK = {"type": "tool_use", "id": "1", "name": "AskUserQuestion",
+           "input": {"questions": [{"question": "Quel choix ?", "options": [{"label": "A"}, {"label": "B"}]}]}}
+    BASH = {"type": "tool_use", "id": "2", "name": "Bash", "input": {"command": "touch x"}}
+
+    def test_question(self):
+        self.assertEqual(core.reason("waiting", None, self.info(("assistant", self.ASK))), "Quel choix ? (A / B)")
+
+    def test_permission(self):
+        self.assertEqual(core.reason("waiting", "permission prompt", self.info(("assistant", self.BASH))),
+                         "Autorisation demandée : Bash touch x")
+
+    def test_nothing_invented(self):
+        done = self.info(("assistant", self.BASH), ("user", {"type": "tool_result", "tool_use_id": "2"}))
+        self.assertEqual(core.reason("waiting", None, done), "")
+        self.assertEqual(core.reason("waiting", "permission prompt", {}), "Autorisation demandée")
+
+    def test_last_answer(self):
+        info = self.info(("assistant", {"type": "text", "text": "un"}), ("assistant", {"type": "text", "text": "deux"}))
+        self.assertEqual(core.reason("unread", None, info), "deux")
 
 
 class Worktrees(unittest.TestCase):

@@ -95,6 +95,7 @@ levelbar trough { background: %(muted)s; border: none; border-radius: 3px; paddi
 levelbar block { border: none; border-radius: 3px; min-height: 6px; }
 levelbar block.filled { background: %(primary)s; } levelbar block.empty { background: transparent; }
 levelbar.warn block.filled { background: %(warn)s; } levelbar.danger block.filled { background: %(danger)s; }
+.badge { background: %(warn)s; color: %(ink)s; border-radius: 8px; padding: 0 6px; font-weight: 700; }
 .toast { background: %(card)s; border-top: 2px solid %(ok)s; padding: 8px 16px; }
 .toast.error { border-color: %(danger)s; }
 menu { background: %(card)s; color: %(fg)s; }

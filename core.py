@@ -105,7 +105,7 @@ def transcript_info(path):
     if path in _cache and _cache[path][0] == key:
         return _cache[path][1]
     info = {"sid": os.path.basename(path)[:-6], "mtime": st.st_mtime, "title": "", "model": "",
-            "effort": "", "context": 0, "cwd": ""}
+            "effort": "", "context": 0, "cwd": "", "said": "", "asks": None}
     first = ""
     for d in _lines(path, 0, TAIL):
         if not info["cwd"] and d.get("cwd"):
@@ -116,6 +116,7 @@ def transcript_info(path):
         if first and info["cwd"]:
             break
     custom = auto = ""
+    pending = {}  # appels d'outils sans résultat
     for d in _lines(path, max(0, st.st_size - TAIL), TAIL):
         t = d.get("type")
         if t == "custom-title":
@@ -130,6 +131,18 @@ def transcript_info(path):
                 u = m.get("usage") or {}
                 info["context"] = sum(u.get(k) or 0 for k in (
                     "input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+        content = (d.get("message") or {}).get("content")
+        if t not in ("assistant", "user") or d.get("isSidechain") or not isinstance(content, list):
+            continue
+        for b in content:
+            kind = b.get("type") if isinstance(b, dict) else None
+            if kind == "text" and t == "assistant" and b.get("text", "").strip():
+                info["said"] = b["text"].strip()
+            elif kind == "tool_use":
+                pending[b.get("id")] = b
+            elif kind == "tool_result":
+                pending.pop(b.get("tool_use_id"), None)
+    info["asks"] = list(pending.values())[-1] if pending else None
     info["title"] = custom or auto or first or info["sid"][:8]
     _cache[path] = (key, info)
     return info
@@ -141,6 +154,24 @@ def session_info(sid):
         return transcript_info(p) if p else {}
     except OSError:
         return {}
+
+
+def reason(state, waiting_for, info):
+    """Ce que la session attend, d'après son fichier et son transcript. Vide si rien ne le prouve."""
+    ask = info.get("asks") or {}
+    given = ask.get("input") if isinstance(ask.get("input"), dict) else {}
+    if state != "waiting":
+        return info.get("said") or ""
+    if ask.get("name") == "AskUserQuestion":
+        out = []
+        for q in given.get("questions") or []:
+            options = " / ".join(o.get("label", "") for o in q.get("options") or [])
+            out.append(" ".join(filter(None, [q.get("question", ""), options and f"({options})"])))
+        return "\n".join(out)
+    if waiting_for == "permission prompt":
+        what = given.get("command") or given.get("file_path") or given.get("url") or ""
+        return " : ".join(filter(None, ["Autorisation demandée", " ".join(filter(None, [ask.get("name"), what]))]))
+    return ""
 
 
 def recent_sessions(limit=60):
