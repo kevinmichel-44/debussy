@@ -1,0 +1,312 @@
+#!/usr/bin/python3
+"""Données de cc-home : sessions Claude, coûts, worktrees. Aucune dépendance, aucun appel réseau."""
+import glob
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import date, timedelta
+
+HOME = os.path.expanduser("~")
+CLAUDE = os.environ.get("CLAUDE_CONFIG_DIR") or f"{HOME}/.claude"
+STATE = os.environ.get("CC_HOME_STATE") or f"{HOME}/.local/state/cc-home"
+CONFIG = os.environ.get("CC_HOME_CONFIG") or f"{HOME}/.config/cc-home/config.json"
+DEFAULTS = {
+    "roots": ["~/Documents/project", "~/src", "~/orca/projects"],
+    "daily_budget_usd": 0,  # 0 = pas d'alerte
+    "session_budget_usd": 0,
+    "font_scale": 1.0,
+}
+TAIL = 256 * 1024
+
+
+def read_json(path, default=None):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+def load_config():
+    return {**DEFAULTS, **(read_json(CONFIG) or {})}
+
+
+# ── Sessions ─────────────────────────────────────────────────────────────────
+def _proc_start(pid):
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            return f.read().rsplit(")", 1)[1].split()[19]
+    except (OSError, IndexError):
+        return None
+
+
+def parent_pid(pid):
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            return int(f.read().rsplit(")", 1)[1].split()[1])
+    except (OSError, IndexError, ValueError):
+        return 0
+
+
+def live_sessions():
+    """Sessions en cours, tous terminaux confondus. Ignore les fichiers d'un pid mort ou réutilisé."""
+    out = []
+    for path in glob.glob(f"{CLAUDE}/sessions/*.json"):
+        s = read_json(path)
+        if not s or not s.get("sessionId"):
+            continue
+        start = _proc_start(s.get("pid"))
+        if start is None or (s.get("procStart") and str(s["procStart"]) != start):
+            continue
+        out.append(s)
+    return sorted(out, key=lambda s: s.get("startedAt", 0))
+
+
+_cache = {}
+
+
+def transcript_path(sid):
+    found = glob.glob(f"{CLAUDE}/projects/*/{glob.escape(sid)}.jsonl")
+    return max(found, key=os.path.getmtime) if found else None
+
+
+def _lines(path, start, size):
+    with open(path, "rb") as f:
+        f.seek(start)
+        for line in f.read(size).split(b"\n"):
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(d, dict):
+                yield d
+
+
+def transcript_info(path):
+    """Titre, modèle, effort, contexte et dossier de lancement, lus au début et à la fin du transcript."""
+    st = os.stat(path)
+    key = (st.st_mtime_ns, st.st_size)
+    if path in _cache and _cache[path][0] == key:
+        return _cache[path][1]
+    info = {"sid": os.path.basename(path)[:-6], "mtime": st.st_mtime, "title": "", "model": "",
+            "effort": "", "context": 0, "cwd": ""}
+    first = ""
+    for d in _lines(path, 0, TAIL):
+        if not info["cwd"] and d.get("cwd"):
+            info["cwd"] = d["cwd"]
+        content = (d.get("message") or {}).get("content") if d.get("type") == "user" else None
+        if not first and isinstance(content, str) and not content.startswith("<"):
+            first = content.strip().split("\n")[0][:80]
+        if first and info["cwd"]:
+            break
+    custom = auto = ""
+    for d in _lines(path, max(0, st.st_size - TAIL), TAIL):
+        t = d.get("type")
+        if t == "custom-title":
+            custom = d.get("customTitle") or custom
+        elif t == "ai-title":
+            auto = d.get("aiTitle") or auto
+        elif t == "assistant" and not d.get("isSidechain"):
+            m = d.get("message") or {}
+            if m.get("model") and m["model"] != "<synthetic>":
+                info["model"] = m["model"]
+                info["effort"] = d.get("effort") or ""
+                u = m.get("usage") or {}
+                info["context"] = sum(u.get(k) or 0 for k in (
+                    "input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+    info["title"] = custom or auto or first or info["sid"][:8]
+    _cache[path] = (key, info)
+    return info
+
+
+def session_info(sid):
+    p = transcript_path(sid)
+    try:
+        return transcript_info(p) if p else {}
+    except OSError:
+        return {}
+
+
+def recent_sessions(limit=60):
+    files = []
+    for p in glob.glob(f"{CLAUDE}/projects/*/*.jsonl"):
+        try:
+            files.append((os.path.getmtime(p), p))
+        except OSError:
+            pass
+    out = []
+    for _, p in sorted(files, reverse=True)[:limit]:
+        try:
+            out.append(transcript_info(p))
+        except OSError:
+            pass
+    return out
+
+
+def short_model(m):
+    parts = (m or "").replace("claude-", "").split("[")[0].split("-")
+    nums = [p for p in parts[1:] if p.isdigit() and len(p) < 4]
+    return " ".join(filter(None, [parts[0].capitalize(), ".".join(nums)]))
+
+
+# ── Coûts ────────────────────────────────────────────────────────────────────
+def usage_path(sid):
+    return f"{STATE}/usage/{os.path.basename(sid)}.json"
+
+
+def record_usage(data, resumed=False, today=None):
+    """Ajoute au jour courant le coût dépensé depuis le dernier relevé de cette session."""
+    sid = data.get("session_id")
+    if not sid:
+        return
+    today = today or date.today().isoformat()
+    st = read_json(usage_path(sid)) or {"days": {}}
+    cost = float((data.get("cost") or {}).get("total_cost_usd") or 0)
+    last = st.get("last")
+    if last is None:
+        # Session reprise : son coût passé n'appartient pas à aujourd'hui.
+        last = cost if resumed else 0
+    delta = cost - last if cost >= last else cost
+    if delta:
+        st["days"][today] = st["days"].get(today, 0) + delta
+    st.update(last=cost, updated=time.time(), model=(data.get("model") or {}).get("id", ""),
+              context_pct=(data.get("context_window") or {}).get("used_percentage"))
+    if data.get("rate_limits"):
+        st["rate_limits"] = data["rate_limits"]
+    write_json(usage_path(sid), st)
+
+
+def usage_summary(today=None):
+    today = today or date.today()
+    days = {(today - timedelta(d)).isoformat(): 0.0 for d in range(6, -1, -1)}
+    sessions, limits, limits_at = {}, {}, 0
+    for p in glob.glob(f"{STATE}/usage/*.json"):
+        st = read_json(p)
+        if not st:
+            continue
+        sessions[os.path.basename(p)[:-5]] = st
+        for d, v in st.get("days", {}).items():
+            if d in days:
+                days[d] += v
+        if st.get("rate_limits") and st.get("updated", 0) > limits_at:
+            limits, limits_at = st["rate_limits"], st["updated"]
+    # Une fenêtre déjà réinitialisée n'a plus de valeur connue.
+    limits = {k: v for k, v in limits.items() if isinstance(v, dict) and (v.get("resets_at") or 0) > time.time()}
+    return {"days": days, "today": days[today.isoformat()], "week": sum(days.values()),
+            "sessions": sessions, "limits": limits, "limits_at": limits_at}
+
+
+def statusline_settings():
+    cmd = f'/usr/bin/python3 "{os.path.abspath(__file__)}" statusline'
+    return json.dumps({"statusLine": {"type": "command", "command": cmd}})
+
+
+def statusline_main():
+    """Enregistre l'usage, puis affiche la status line habituelle de l'utilisateur."""
+    raw = sys.stdin.read()
+    try:
+        record_usage(json.loads(raw), bool(os.environ.get("CC_HOME_RESUMED")))
+    except Exception as e:  # la status line doit s'afficher même si le relevé échoue
+        print(f"cc-home: {e}", file=sys.stderr)
+    cmd = ((read_json(f"{CLAUDE}/settings.json") or {}).get("statusLine") or {}).get("command")
+    if cmd and "core.py" not in cmd:
+        subprocess.run(["bash", "-c", cmd], input=raw, text=True)
+
+
+# ── Worktrees ────────────────────────────────────────────────────────────────
+def git(path, *args):
+    r = subprocess.run(["git", "-C", path, *args], capture_output=True, text=True, errors="replace",
+                       timeout=60, env={**os.environ, "GIT_OPTIONAL_LOCKS": "0", "LC_ALL": "C"})
+    if r.returncode:
+        raise RuntimeError(r.stderr.strip() or f"git {args[0]} : code {r.returncode}")
+    return r.stdout
+
+
+def find_repos(roots):
+    """Dépôts principaux sous les racines, sur deux niveaux. Un worktree a un fichier .git, pas un dossier."""
+    out = set()
+    for root in roots:
+        root = os.path.expanduser(root)
+        for pat in ("*/.git", "*/*/.git"):
+            out.update(os.path.dirname(g) for g in glob.glob(f"{root}/{pat}") if os.path.isdir(g))
+    return sorted(out, key=lambda p: os.path.basename(p).lower())
+
+
+def list_worktrees(repo):
+    out = []
+    for block in git(repo, "worktree", "list", "--porcelain").strip().split("\n\n"):
+        w = {"repo": repo, "branch": "", "locked": False, "detached": False, "main": not out}
+        for line in block.split("\n"):
+            k, _, v = line.partition(" ")
+            if k == "worktree":
+                w["path"] = v
+            elif k == "branch":
+                w["branch"] = v.replace("refs/heads/", "", 1)
+            elif k in ("locked", "detached"):
+                w[k] = True
+        if "path" in w:
+            w["missing"] = not os.path.isdir(w["path"])
+            out.append(w)
+    return out
+
+
+def busy_paths():
+    """Dossiers courants de tous les processus de l'utilisateur."""
+    out = set()
+    for p in glob.glob("/proc/[0-9]*/cwd"):
+        try:
+            out.add(os.readlink(p))
+        except OSError:
+            pass
+    return out
+
+
+def inside(path, parent):
+    return path == parent or path.startswith(parent.rstrip("/") + "/")
+
+
+def worktree_state(w, busy=None):
+    """Raisons qui bloquent la suppression. Liste vide = supprimable."""
+    if w["main"]:
+        return {"age": 0, "blocks": ["dépôt principal"]}
+    if w["missing"]:
+        return {"age": 0, "blocks": ["dossier absent"]}
+    p, blocks = w["path"], []
+    if w["locked"]:
+        blocks.append("verrouillé")
+    n = len(git(p, "status", "--porcelain").splitlines())
+    if n:
+        blocks.append(f"{n} fichier(s) non commité(s)")
+    n = int(git(p, "rev-list", "--count", "HEAD", "--not", "--remotes"))
+    if n:
+        blocks.append(f"{n} commit(s) non poussé(s)")
+    real = os.path.realpath(p)
+    if any(inside(b, real) for b in (busy_paths() if busy is None else busy)):
+        blocks.append("utilisé par un processus")
+    return {"age": int(git(p, "log", "-1", "--format=%ct").strip() or 0), "blocks": blocks}
+
+
+def ignored_files(path):
+    return [x[3:] for x in git(path, "status", "--porcelain", "--ignored").splitlines() if x.startswith("!! ")]
+
+
+def remove_worktree(w):
+    """Revérifie l'état juste avant de supprimer. Sans --force : git garde son propre refus. La branche reste."""
+    blocks = worktree_state(w)["blocks"]
+    if blocks:
+        raise RuntimeError("Suppression bloquée : " + ", ".join(blocks))
+    git(w["repo"], "worktree", "remove", w["path"])
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["statusline"]:
+    statusline_main()
