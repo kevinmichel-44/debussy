@@ -5,7 +5,7 @@ from gi.repository import Gdk, Gtk
 
 import core
 import theme
-from widgets import List, add_classes, box, button, label, row, scrolled, spread, status_icon, tilde
+from widgets import List, add_classes, box, label, row, scrolled, spread, status_icon, tilde
 
 MODELS = ["Par défaut", "opus", "sonnet", "haiku", "fable"]
 EFFORTS = ["Par défaut", "low", "medium", "high", "xhigh", "max"]

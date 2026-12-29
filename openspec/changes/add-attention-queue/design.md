@@ -7,7 +7,12 @@
 - **D2. Order: waiting first, then unread results.** Inside each group, the oldest comes first.
 - **D3. No reply from the queue.** The answer is typed in the terminal, where the full context is visible.
 
+## Findings
+
+Checked on 2.1.358: a permission request sets `status: waiting` and `waitingFor: "permission prompt"` in the session file. The
+transcript holds the tool call without a result, which gives the command. A question is an `AskUserQuestion` call without a
+result.
+
 ## Risks / Trade-offs
 
-- [The transcript may not hold a permission request] → Task 1.1 checks it. If it does not, the row says "Autorisation demandée"
-  only when the state proves it, and "Attend ta réponse" otherwise.
+- [Another version may write other values] → The row then shows "Attend ta réponse" alone.

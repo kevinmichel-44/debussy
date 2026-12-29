@@ -135,6 +135,19 @@ class List(Gtk.ListBox):
             self.add(r)
         self.show_all()
 
+    def refill(self, rows):
+        """Remplace les lignes en gardant la sélection et le focus sur la même session (attribut sid)."""
+        held = getattr(self.get_focus_child(), "sid", None)
+        selected = getattr(self.get_selected_row(), "sid", None)
+        rows = list(rows)
+        self.fill(rows)
+        for r in rows:
+            sid = getattr(r, "sid", None)
+            if sid and sid == selected:
+                self.select_row(r)
+            if sid and sid == held:
+                r.grab_focus()
+
 
 def background(work, done):
     """Exécute work dans un thread, puis done(résultat, erreur) dans le thread GTK."""
