@@ -13,5 +13,5 @@
 ## 3. Validation
 
 - [x] 3.1 Run a real session: start, question, answer, exit, resume
-- [ ] 3.2 Daily use on the GNOME Wayland desktop, checked by the user
-- [ ] 3.3 Archive this change
+- [x] 3.2 Daily use on the GNOME Wayland desktop, checked by the user
+- [x] 3.3 Archive this change
