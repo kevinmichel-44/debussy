@@ -36,6 +36,21 @@ class Usage(unittest.TestCase):
         self.assertEqual(list(core.usage_summary()["limits"]), ["seven_day"])
 
 
+class Limits(unittest.TestCase):
+    CFG = {"session_budget_usd": 5, "context_pct": 80, "context_tokens": 300_000}
+
+    def test_each_threshold(self):
+        def over(tokens=0, **usage):
+            return core.over_limits({"context": tokens}, usage, self.CFG)
+        self.assertEqual(over(299_999), set())
+        self.assertEqual(over(300_000), {"context"})
+        self.assertEqual(over(400_000, context_pct=40), set())  # fenêtre connue : le pourcentage décide
+        self.assertEqual(over(0, context_pct=80, last=5), {"context", "budget"})
+
+    def test_zero_turns_off(self):
+        self.assertEqual(core.over_limits({"context": 9e9}, {"last": 9e9}, dict.fromkeys(self.CFG, 0)), set())
+
+
 class Sessions(unittest.TestCase):
     def test_live_ignores_dead_and_reused(self):
         d = f"{T}/claude/sessions"; os.makedirs(d, exist_ok=True)

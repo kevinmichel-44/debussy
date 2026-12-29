@@ -17,6 +17,8 @@ DEFAULTS = {
     "roots": ["~/Documents/project", "~/src", "~/orca/projects"],
     "daily_budget_usd": 0,  # 0 = pas d'alerte
     "session_budget_usd": 0,
+    "context_pct": 80,
+    "context_tokens": 300_000,
     "font_scale": 1.0,
     "github": True,
 }
@@ -222,6 +224,20 @@ def record_usage(data, resumed=False, today=None):
     if data.get("rate_limits"):
         st["rate_limits"] = data["rate_limits"]
     write_json(usage_path(sid), st)
+
+
+def over_limits(info, usage, cfg):
+    """Seuils dépassés par une session : {"budget", "context"}. Un seuil à 0 est coupé."""
+    out = set()
+    if cfg["session_budget_usd"] and (usage.get("last") or 0) >= cfg["session_budget_usd"]:
+        out.add("budget")
+    if usage.get("context_pct") is not None:  # taille de fenêtre connue
+        used, limit = usage["context_pct"], cfg["context_pct"]
+    else:
+        used, limit = info.get("context") or 0, cfg["context_tokens"]
+    if limit and used >= limit:
+        out.add("context")
+    return out
 
 
 def usage_summary(today=None):

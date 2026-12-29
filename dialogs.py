@@ -13,6 +13,8 @@ EFFORTS = ["Par défaut", "low", "medium", "high", "xhigh", "max"]
 NUMBERS = [
     ("daily_budget_usd", "Alerte par jour ($)", "0 = pas d'alerte", 5),
     ("session_budget_usd", "Alerte par session ($)", "0 = pas d'alerte", 5),
+    ("context_pct", "Alerte de contexte (%)", "Sessions lancées depuis cc-home. 0 = pas d'alerte", 5),
+    ("context_tokens", "Alerte de contexte (tokens)", "Autres sessions, dont la fenêtre est inconnue. 0 = pas d'alerte", 10_000),
 ]
 
 
