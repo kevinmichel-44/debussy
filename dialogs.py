@@ -36,6 +36,27 @@ def confirm(win, title, body, verb):
     return ok
 
 
+def confirm_list(win, title, intro, lines, verb):
+    """Confirmation dont la liste, parfois longue, défile."""
+    d = dialog(win, title, verb, width=640)
+    d.set_default_response(Gtk.ResponseType.CANCEL)
+    area = d.get_content_area()
+    area.set_spacing(12)
+    area.pack_start(label(title, "h1", wrap=True), False, False, 0)
+    area.pack_start(label(intro, wrap=True), False, False, 0)
+    text = label("\n".join(lines), "dim", wrap=True)
+    text.set_selectable(True)
+    text.set_can_focus(False)
+    s = scrolled(text)
+    s.set_propagate_natural_height(True)
+    s.set_max_content_height(360)
+    area.pack_start(s, True, True, 0)
+    d.show_all()
+    ok = d.run() == Gtk.ResponseType.OK
+    d.destroy()
+    return ok
+
+
 def combo(values, current=""):
     c = Gtk.ComboBoxText()
     for v in values:

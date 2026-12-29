@@ -283,11 +283,13 @@ def find_repos(roots):
 def list_worktrees(repo):
     out = []
     for block in git(repo, "worktree", "list", "--porcelain").strip().split("\n\n"):
-        w = {"repo": repo, "branch": "", "locked": False, "detached": False, "main": not out}
+        w = {"repo": repo, "branch": "", "head": "", "locked": False, "detached": False, "main": not out}
         for line in block.split("\n"):
             k, _, v = line.partition(" ")
             if k == "worktree":
                 w["path"] = v
+            elif k == "HEAD":
+                w["head"] = v
             elif k == "branch":
                 w["branch"] = v.replace("refs/heads/", "", 1)
             elif k in ("locked", "detached"):
@@ -313,8 +315,8 @@ def inside(path, parent):
     return path == parent or path.startswith(parent.rstrip("/") + "/")
 
 
-def worktree_state(w, busy=None):
-    """Raisons qui bloquent la suppression. Liste vide = supprimable."""
+def worktree_state(w, busy=None, merged=()):
+    """Raisons qui bloquent la suppression. Liste vide = supprimable. merged : têtes de PR mergées."""
     if w["main"]:
         return {"age": 0, "blocks": ["dépôt principal"]}
     if w["missing"]:
@@ -326,21 +328,36 @@ def worktree_state(w, busy=None):
     if n:
         blocks.append(f"{n} fichier(s) non commité(s)")
     n = int(git(p, "rev-list", "--count", "HEAD", "--not", "--remotes"))
-    if n:
+    is_merged = git(p, "rev-parse", "HEAD").strip() in merged
+    if n and not is_merged:
         blocks.append(f"{n} commit(s) non poussé(s)")
     real = os.path.realpath(p)
     if any(inside(b, real) for b in (busy_paths() if busy is None else busy)):
         blocks.append("utilisé par un processus")
-    return {"age": int(git(p, "log", "-1", "--format=%ct").strip() or 0), "blocks": blocks}
+    return {"age": int(git(p, "log", "-1", "--format=%ct").strip() or 0), "blocks": blocks, "merged": is_merged}
 
 
 def ignored_files(path):
     return [x[3:] for x in git(path, "status", "--porcelain", "--ignored").splitlines() if x.startswith("!! ")]
 
 
-def remove_worktree(w):
+def folder_size(path, stop=lambda: False):
+    """Octets occupés sur le disque, ou None si stop() l'interrompt."""
+    total = 0
+    for root, _, files in os.walk(path):
+        if stop():
+            return None
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(root, f)).st_blocks * 512
+            except OSError:
+                pass
+    return total
+
+
+def remove_worktree(w, merged=()):
     """Revérifie l'état juste avant de supprimer. Sans --force : git garde son propre refus. La branche reste."""
-    blocks = worktree_state(w)["blocks"]
+    blocks = worktree_state(w, merged=merged)["blocks"]
     if blocks:
         raise RuntimeError("Suppression bloquée : " + ", ".join(blocks))
     git(w["repo"], "worktree", "remove", w["path"])

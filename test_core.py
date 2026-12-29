@@ -5,6 +5,7 @@ import tempfile
 import time
 import unittest
 from datetime import date
+from unittest import mock
 
 T = tempfile.mkdtemp()
 os.environ.update(CLAUDE_CONFIG_DIR=f"{T}/claude", CC_HOME_STATE=f"{T}/state", CC_HOME_CONFIG=f"{T}/c.json")
@@ -115,6 +116,21 @@ class Worktrees(unittest.TestCase):
 
     def test_unpushed(self):
         sh(self.p, "git", "commit", "-qm", "y", "--allow-empty"); self.blocked("non poussé")
+
+    def test_merged_head_only(self):
+        sh(self.p, "git", "commit", "-qm", "y", "--allow-empty")
+        head = core.git(self.p, "rev-parse", "HEAD").strip()
+        state = core.worktree_state(self.w, busy=(), merged={head: 7})
+        self.assertEqual((state["blocks"], state["merged"]), ([], True))
+        sh(self.p, "git", "commit", "-qm", "z", "--allow-empty")
+        with self.assertRaisesRegex(RuntimeError, "2 commit"):
+            core.remove_worktree(self.w, {head: 7})
+
+    def test_size(self):
+        # Blocs simulés : ZFS ne les compte que quelques secondes après l'écriture.
+        with mock.patch("core.os.lstat", return_value=mock.Mock(st_blocks=4)):
+            self.assertEqual(core.folder_size(self.p), 2 * 4 * 512)  # .git et .gitignore
+        self.assertIsNone(core.folder_size(self.p, lambda: True))
 
     def test_in_use(self):
         p = subprocess.Popen(["sleep", "30"], cwd=self.p)

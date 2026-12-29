@@ -173,6 +173,10 @@ def usd(v):
     return f"{v:.2f} $".replace(".", ",")
 
 
+def size(n):
+    return f"{n / 1e9:.1f} Go".replace(".", ",") if n >= 1e8 else f"{n / 1e6:.0f} Mo"
+
+
 def duration(s):
     s = max(0, int(s))
     return f"{s // 86400} j {s % 86400 // 3600} h" if s >= 86400 else f"{s // 3600} h {s % 3600 // 60:02d}"
