@@ -131,7 +131,7 @@ class Pane(Gtk.Box):
 
     def would_stop(self):
         """Fermer ce panneau arrêterait-il une session Claude ?"""
-        return self.args is not None and not self.exited and not self.attached
+        return bool(self.args is not None or self.sid) and not self.exited and not self.attached
 
     def state(self):
         if self.exited:

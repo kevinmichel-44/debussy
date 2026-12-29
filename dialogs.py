@@ -137,6 +137,8 @@ def settings(win):
                  label("Le coût est une estimation, relevée pour les sessions lancées depuis cc-home.", "dim", wrap=True)))
     d.show_all()
     d.run()
+    for _, s in rows:
+        s.update()  # un nombre tapé puis Échap compte aussi
     d.destroy()
 
 
@@ -195,7 +197,7 @@ class Palette(Gtk.Dialog):
                 left = box(False, 8, status_icon(state), left)
                 left.set_child_packing(left.get_children()[1], True, True, 0, Gtk.PackType.START)
             extra = [add_classes(Gtk.Label(label=keys_label(keys)), "key")] if keys else []
-            rows.append(row(spread(left, *extra), action=action))
+            rows.append(row(spread(left, *extra), pick=True, run=action))
         self.list.fill(rows)
         self.list.empty("Aucun résultat")
         self.list.select_row(self.list.get_row_at_index(0))
@@ -214,7 +216,7 @@ class Palette(Gtk.Dialog):
 
     def pick(self, r):
         if r:
-            self.chosen = r.action
+            self.chosen = r.run
             self.response(Gtk.ResponseType.OK)
 
     def run_choice(self):
