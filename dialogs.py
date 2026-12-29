@@ -167,10 +167,11 @@ class Palette(Gtk.Dialog):
 
     LIMIT = 40
 
-    def __init__(self, win, items):
-        """items : [(texte, détail, icône de statut ou "", raccourci, action)], par ordre de priorité."""
+    def __init__(self, win, items, look):
+        """items : [(texte, détail, icône de statut ou "", raccourci, action)], par ordre de priorité.
+        look(texte) : cherche dans les conversations."""
         super().__init__(title="Rechercher ou lancer", transient_for=win, modal=True)
-        self.items, self.chosen = items, None
+        self.items, self.look, self.chosen = items, look, None
         self.set_default_size(640, 460)
         self.entry = Gtk.SearchEntry(placeholder_text="Commande, session ou worktree")
         self.list = List()
@@ -192,8 +193,9 @@ class Palette(Gtk.Dialog):
         return [i for i in self.items if all(w in core.fold(f"{i[0]} {i[1]}") for w in words)]
 
     def refill(self):
-        rows = []
-        for text, detail, state, keys, action in self.matches()[:self.LIMIT]:
+        rows, typed = [], self.entry.get_text().strip()
+        last = [(f"Chercher « {typed} » dans les conversations", "", "", "", lambda: self.look(typed))] if len(typed) >= 3 else []
+        for text, detail, state, keys, action in self.matches()[:self.LIMIT] + last:
             left = spread(label(text), label(detail, "dim"))
             if state:
                 left = box(False, 8, status_icon(state), left)

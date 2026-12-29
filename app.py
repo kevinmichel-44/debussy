@@ -14,6 +14,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 import core  # noqa: E402
 import dialogs  # noqa: E402
 import prs  # noqa: E402
+import search  # noqa: E402
 import theme  # noqa: E402
 from terminal import SHELL, Pane  # noqa: E402
 from widgets import (List, add_classes, ago, background, basename, box, button, duration, icon, label, level,  # noqa: E402
@@ -198,8 +199,9 @@ class Window(Gtk.ApplicationWindow):
             self.cards[key] = (big, bar, sub)
         for c in cards.get_children():
             c.set_can_focus(False)
-        self.filter = Gtk.SearchEntry(placeholder_text="Chercher une session par titre ou dossier")
-        self.filter.connect("search-changed", lambda *_: self.fill_recent())
+        self.finder, self.hits = None, []
+        self.filter = Gtk.SearchEntry(placeholder_text="Chercher par titre, dossier ou texte des conversations")
+        self.filter.connect("search-changed", lambda *_: self.search_past())
         self.recent, self.recent_sig = List(), None
         self.recent.state("Chargement des sessions passées…")
         self.reopen = button("", self.reopen_previous)
@@ -231,17 +233,47 @@ class Window(Gtk.ApplicationWindow):
         live = {s["sessionId"] for s in self.live}
         return [i for i in self.recent_all if i["sid"] not in live]
 
+    def search_past(self):
+        """Filtre les titres tout de suite, puis cherche dans le texte des conversations."""
+        if self.finder:
+            self.finder.cancel()
+        text = self.filter.get_text().strip()
+        self.finder, self.hits = search.Search(text) if len(text) >= 3 else None, []
+        self.fill_recent()
+        finder = self.finder
+
+        def done(found, err):
+            if finder is not self.finder:
+                return  # une recherche plus récente a commencé
+            self.finder, self.hits = None, found or []
+            if err:
+                self.say(f"Recherche impossible : {err}", error=True)
+            self.fill_recent()
+        if finder:
+            background(finder.run, done)
+
     def fill_recent(self):
         words = core.fold(self.filter.get_text()).split()
         found = [i for i in self.past() if all(w in core.fold(f"{i['title']} {i['cwd']}") for w in words)]
-        sig = [(i["sid"], i["title"], ago(i["mtime"]), i["model"], i["effort"]) for i in found]
+        titles = {i["sid"] for i in found}
+        hits = [(i, text) for i, text in self.hits if i["sid"] not in titles]
+        sig = [(i["sid"], i["title"], ago(i["mtime"]), i["model"], i["effort"]) for i in found + [h[0] for h in hits]]
         if sig and sig == self.recent_sig:
             return
         self.recent_sig = sig
-        self.recent.refill(row(box(True, 2, spread(label(i["title"]), label(ago(i["mtime"]), "dim")), label(" · ".join(filter(
-            None, [core.short_model(i["model"]), i["effort"], tilde(i["cwd"])])), "dim")),
-            sid=i["sid"], action=lambda i=i: self.resume(i)) for i in found)
-        if words:
+
+        def past_row(i, *more):
+            meta = " · ".join(filter(None, [core.short_model(i["model"]), i["effort"], tilde(i["cwd"])]))
+            return row(box(True, 2, spread(label(i["title"]), label(ago(i["mtime"]), "dim")), label(meta, "dim"), *more),
+                       sid=i["sid"], action=lambda: self.resume(i))
+        rows = [past_row(i) for i in found]
+        if hits:
+            rows.append(row(label(f"DANS LES CONVERSATIONS ({len(hits)})"), "head"))
+            rows += [past_row(i, label(text, wrap=True, lines=2)) for i, text in hits]
+        self.recent.refill(rows)
+        if self.finder:
+            self.recent.empty("Recherche dans les conversations…")
+        elif words:
             self.recent.empty("Aucune session passée ne correspond.", "Effacer la recherche", lambda: self.filter.set_text(""))
         else:
             self.recent.empty("Aucune session passée.", "Nouvelle session", self.new_session)
@@ -935,7 +967,11 @@ class Window(Gtk.ApplicationWindow):
         items += [(basename(w["path"]), f"Worktree · {w['branch'] or 'HEAD détachée'}", "", "",
                    lambda p=w["path"]: self.new_session(p)) for ws in self.wt_known.values() for w in ws if not w["main"]]
         items += dialogs.past_items(self.past(), self.resume)
-        dialogs.Palette(self, items).run_choice()
+        def look(text):
+            self.show_page("home")
+            self.filter.set_text(text)
+            self.filter.grab_focus_without_selecting()
+        dialogs.Palette(self, items, look).run_choice()
 
     def next_session(self):
         """La première de la file dans cette fenêtre, sinon la prochaine session prête."""

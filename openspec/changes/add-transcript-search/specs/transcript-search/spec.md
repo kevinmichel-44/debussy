@@ -2,7 +2,8 @@
 
 ### Requirement: Search conversations
 
-The app SHALL search user and assistant text in all local transcripts, without regard to case or accents. It SHALL show the
+The app SHALL find the messages of the user or of Claude that contain all the words, in all local transcripts, without regard
+to case or accents. It SHALL show the
 title, the date, the folder and an extract, the most recent first.
 
 #### Scenario: Word in tool output only
