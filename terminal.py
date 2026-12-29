@@ -60,9 +60,8 @@ class Pane(Gtk.Box):
         if self.args is None:
             argv = [SHELL]
         else:
-            # Shell de login interactif : même PATH et mêmes variables que dans un terminal habituel.
             opts = [] if self.attached else ["--settings", core.statusline_settings()]
-            argv = [SHELL, "-lic", 'exec claude "$@"', "claude", *opts, *self.args]
+            argv = core.claude_argv(*opts, *self.args)
             env = ["CC_HOME_RESUMED=1"] if "--resume" in self.args else []
         cwd = self.cwd if os.path.isdir(self.cwd) else core.HOME
         self.term.spawn_async(Vte.PtyFlags.DEFAULT, cwd, argv, env, GLib.SpawnFlags.DEFAULT,
@@ -80,8 +79,9 @@ class Pane(Gtk.Box):
         if self.args is None:
             self.win.close_pane(self, ask=False)
             return
-        hint = "Entrée pour la reprendre, " if self.sid else "Entrée pour relancer, "
-        self.term.feed(f"\r\n\x1b[2m── Session terminée. {hint}Ctrl+Maj+W pour fermer. ──\x1b[0m\r\n".encode())
+        what = "Session détachée ou arrêtée" if self.attached else "Session terminée"
+        hint = "Entrée pour la reprendre, " if self.sid or self.attached else "Entrée pour relancer, "
+        self.term.feed(f"\r\n\x1b[2m── {what}. {hint}Ctrl+Maj+W pour fermer. ──\x1b[0m\r\n".encode())
         self.win.refresh()
 
     def on_key(self, _, ev):
@@ -103,6 +103,7 @@ class Pane(Gtk.Box):
             for text, cb in (("Copier", self.copy), ("Coller", t.paste_clipboard), (None, None),
                              ("Diviser à droite", lambda: self.win.split(False)),
                              ("Diviser en bas", lambda: self.win.split(True)), (None, None),
+                             *([("Arrêter la session", self.win.stop_current)] if self.attached else []),
                              ("Fermer", lambda: self.win.close_pane(self))):
                 it = Gtk.MenuItem(label=text) if text else Gtk.SeparatorMenuItem()
                 if text:

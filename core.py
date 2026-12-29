@@ -24,6 +24,7 @@ DEFAULTS = {
     "github": True,
     "templates": [],
     "story_repo": "",
+    "persistent": False,
 }
 TAIL = 256 * 1024
 
@@ -303,9 +304,33 @@ def usage_summary(today=None):
             "sessions": sessions, "limits": limits, "limits_at": limits_at}
 
 
-def statusline_settings():
+def statusline_settings(**more):
     cmd = f'/usr/bin/python3 "{os.path.abspath(__file__)}" statusline'
-    return json.dumps({"statusLine": {"type": "command", "command": cmd}})
+    return json.dumps({"statusLine": {"type": "command", "command": cmd}, **more})
+
+
+def claude_argv(*args):
+    """claude dans un shell de login interactif : même PATH et mêmes variables que dans un terminal habituel."""
+    return [os.environ.get("SHELL") or "/bin/bash", "-lic", 'exec claude "$@"', "claude", *args]
+
+
+def run_claude(cwd, *args):
+    r = subprocess.run(claude_argv(*args), cwd=cwd, capture_output=True, text=True, timeout=60,
+                       stdin=subprocess.DEVNULL, start_new_session=True)
+    if r.returncode:
+        raise RuntimeError((r.stderr.strip() or r.stdout.strip() or f"code {r.returncode}").split("\n")[-1])
+    return r.stdout
+
+
+def start_background(cwd, args):
+    """Lance une session dans le service d'arrière-plan de Claude Code. Rend son identifiant."""
+    # bgIsolation none : sans ce réglage, la session part dans un nouveau worktree dès qu'elle modifie un fichier.
+    settings = statusline_settings(worktree={"bgIsolation": "none"})
+    out = run_claude(cwd, "--bg", "--settings", settings, *args)
+    m = re.search(r"backgrounded · (\w+)", out)
+    if not m:
+        raise LookupError("La session est lancée, mais son identifiant est illisible. Ouvre-la depuis la liste.")
+    return m[1]
 
 
 def statusline_main():

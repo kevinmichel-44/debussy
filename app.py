@@ -49,6 +49,7 @@ class Window(Gtk.ApplicationWindow):
             ("Diviser à droite", "ctrl+shift+d", lambda: self.split(False)),
             ("Diviser en bas", "ctrl+shift+e", lambda: self.split(True)),
             ("Fermer le panneau", "ctrl+shift+w", lambda: self.on_current(self.close_pane)),
+            ("Arrêter la session d'arrière-plan", "", self.stop_current),
             ("Copier", "ctrl+shift+c", lambda: self.on_current(Pane.copy)),
             ("Coller", "ctrl+shift+v", lambda: self.on_current(lambda p: p.term.paste_clipboard())),
             ("Chercher dans le terminal", "ctrl+shift+f", lambda: self.on_current(Pane.open_search)),
@@ -712,6 +713,8 @@ class Window(Gtk.ApplicationWindow):
             return
         if pane not in self.panes:  # le processus a pu se terminer pendant la confirmation
             return
+        if pane.attached and not pane.exited:
+            self.say(f"« {pane.name()} » continue en arrière-plan.")
         root, parent = self.root_of(pane), pane.get_parent()
         self.panes.remove(pane)
         if isinstance(parent, Gtk.Paned):
@@ -757,13 +760,46 @@ class Window(Gtk.ApplicationWindow):
         self.launch({**t, "cwd": cwd})
 
     def launch(self, v):
-        fields = core.prompt_fields(v.get("prompt", ""))
+        prompt = v.get("prompt", "")
+        fields = core.prompt_fields(prompt)
         if fields:
-            values = dialogs.ask(self, "Compléter le premier message", fields, "Lancer", lambda x: core.fill_prompt(v["prompt"], x))
+            values = dialogs.ask(self, "Compléter le premier message", fields, "Lancer", lambda x: core.fill_prompt(prompt, x))
             if not values:
                 return
-            v = {**v, "prompt": core.fill_prompt(v["prompt"], values)}
-        self.add_tab(Pane(self, v["cwd"], core.launch_args(v), title=v.get("name", "")))
+            v = {**v, "prompt": core.fill_prompt(prompt, values)}
+        args = core.launch_args(v)
+
+        def started(job, err):
+            if isinstance(err, LookupError):
+                return self.say(str(err), error=True)
+            if err:
+                self.say(f"Session lancée sans arrière-plan, elle s'arrêtera avec la fenêtre. Cause : {err}", error=True)
+            self.add_tab(Pane(self, v["cwd"], args if err else ["attach", job], title=v.get("name", "")))
+        if self.cfg["persistent"]:
+            background(lambda: core.start_background(v["cwd"], args), started)
+        else:
+            self.add_tab(Pane(self, v["cwd"], args, title=v.get("name", "")))
+
+    def stop_current(self):
+        pane = self.visible_pane()
+        s = next((s for s in self.live if pane and pane.attached and s.get("jobId") == pane.attached), None)
+        if s:
+            self.stop_session(s)
+        else:
+            self.say("Ce panneau n'affiche pas une session d'arrière-plan.")
+
+    def stop_session(self, s):
+        """Arrête une session d'arrière-plan. Sa conversation est conservée."""
+        name = self.name_of(s)
+        if s.get("status") != "idle" and not self.confirm(
+                "Arrêter cette session ?", f"« {name} » n'a pas fini. Sa conversation est conservée.", "Arrêter"):
+            return
+
+        def done(_, err):
+            self.say(f"Arrêt impossible : {err}" if err else f"« {name} » est arrêtée. Tu peux la reprendre depuis l'accueil.",
+                     error=bool(err))
+            self.refresh()
+        background(lambda: core.run_claude(core.HOME, "stop", s["jobId"]), done)
 
     # ── Rafraîchissement ─────────────────────────────────────────────────────
     def refresh(self):
@@ -881,6 +917,9 @@ class Window(Gtk.ApplicationWindow):
                 r = row(box(False, 8, status_icon(s["state"])), sid=s["sessionId"],
                         action=lambda s=s: self.open_session(s))
                 r.get_child().pack_start(box(True, 2, top, spread(label(meta, "dim"), label(cost, "dim"))), True, True, 0)
+                if s.get("jobId") and s.get("kind") != "interactive":
+                    r.get_child().pack_start(button("", lambda s=s: self.stop_session(s), "flat", tip="Arrêter cette session",
+                                                    icon_name="media-playback-stop-symbolic"), False, False, 0)
                 r.set_tooltip_text("\n".join(filter(None, [name, meta, tilde(s.get("cwd") or ""), place,
                                                            *over, badge[1]])))
                 rows.append(r)

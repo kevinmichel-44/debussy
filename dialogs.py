@@ -292,6 +292,10 @@ def settings(win):
     github = Gtk.CheckButton(label="Lire l'état des PR avec gh (lecture seule)")
     github.set_active(win.cfg["github"])
     github.connect("toggled", lambda w: win.set_cfg("github", w.get_active()))
+    keep = Gtk.CheckButton(label="Garder les nouvelles sessions actives quand la fenêtre se ferme")
+    keep.set_tooltip_text("Utilise le service d'arrière-plan de Claude Code (claude --bg), encore expérimental.")
+    keep.set_active(win.cfg["persistent"])
+    keep.connect("toggled", lambda w: win.set_cfg("persistent", w.get_active()))
     roots = Gtk.TextView(accepts_tab=False, left_margin=8, top_margin=8, bottom_margin=8)
     buf = roots.get_buffer()
     buf.set_text("\n".join(win.cfg["roots"]))
@@ -305,7 +309,7 @@ def settings(win):
     save_roots()
     buf.connect("changed", save_roots)
     area = d.get_content_area()
-    area.add(box(True, 8, grid(rows), github, label("Dossiers des dépôts git"), roots, note,
+    area.add(box(True, 8, grid(rows), github, keep, label("Dossiers des dépôts git"), roots, note,
                  label("Le coût est une estimation, relevée pour les sessions lancées depuis cc-home.", "dim", wrap=True)))
     d.show_all()
     d.run()
