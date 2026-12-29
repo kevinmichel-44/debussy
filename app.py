@@ -789,7 +789,7 @@ class Window(Gtk.ApplicationWindow):
     def meta(self, s):
         """Deuxième ligne d'une session : statut, modèle, contexte, effort."""
         i, u = self.infos.get(s["sessionId"], {}), self.usage["sessions"].get(s["sessionId"], {})
-        ctx = f"{u['context_pct']:.0f} %" if u.get("context_pct") else f"{i['context'] // 1000}k" if i.get("context") else ""
+        ctx = f"{u['context_pct']:.0f} %" if u.get("context_pct") is not None else f"{i['context'] // 1000}k" if i.get("context") else ""
         return " · ".join(filter(None, [theme.status(s["state"])[2], core.short_model(i.get("model")), ctx and f"ctx {ctx}",
                                         i.get("effort")]))
 
@@ -798,8 +798,10 @@ class Window(Gtk.ApplicationWindow):
         return usd(u["last"]) if u.get("last") else ""
 
     def over_limit(self, s):
-        cap = self.cfg["session_budget_usd"]
-        return bool(cap and self.usage["sessions"].get(s["sessionId"], {}).get("last", 0) >= cap)
+        """Seuils dépassés, en toutes lettres."""
+        over = core.over_limits(self.infos.get(s["sessionId"], {}), self.usage["sessions"].get(s["sessionId"], {}), self.cfg)
+        return [text for key, text in (("budget", "Budget de session dépassé"), ("context", "Contexte presque plein"))
+                if key in over]
 
     def pr_badge(self, s):
         """(état de CI le plus urgent des PR ouvertes, résumé des PR)."""
@@ -837,7 +839,7 @@ class Window(Gtk.ApplicationWindow):
                         action=lambda s=s: self.open_session(s))
                 r.get_child().pack_start(box(True, 2, top, spread(label(meta, "dim"), label(cost, "dim"))), True, True, 0)
                 r.set_tooltip_text("\n".join(filter(None, [name, meta, tilde(s.get("cwd") or ""), place,
-                                                           "Limite dépassée" if over else "", badge[1]])))
+                                                           *over, badge[1]])))
                 rows.append(r)
         self.side.refill(rows)
         self.side.empty("Aucune session en cours.", "Nouvelle session", self.new_session)
@@ -893,8 +895,13 @@ class Window(Gtk.ApplicationWindow):
         if budget and day >= budget:
             self.alert("day" + time.strftime("%F"), "Budget du jour dépassé", f"{usd(day)} sur {usd(budget)}")
         for s in self.live:
-            if self.over_limit(s):
-                self.alert(s["sessionId"], "Budget de session dépassé", self.name_of(s))
+            over = self.over_limit(s)
+            for text, tip in (("Budget de session dépassé", ""), ("Contexte presque plein", "Tu peux lancer /compact.")):
+                key = f"{s['sessionId']} {text}"
+                if text in over:
+                    self.alert(key, text, " ".join(filter(None, [f"{self.name_of(s)}.", tip])))
+                else:
+                    self.alerted.discard(key)  # repasse sous le seuil : l'alerte pourra repartir
 
     def alert(self, key, title, body):
         if key not in self.alerted:
