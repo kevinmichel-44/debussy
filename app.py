@@ -54,8 +54,8 @@ class Window(Gtk.ApplicationWindow):
             ("Copier", "ctrl+shift+c", lambda: self.on_current(Pane.copy)),
             ("Coller", "ctrl+shift+v", lambda: self.on_current(lambda p: p.term.paste_clipboard())),
             ("Chercher dans le terminal", "ctrl+shift+f", lambda: self.on_current(Pane.open_search)),
-            ("Onglet précédent", "ctrl+page_up", lambda: self.step_tab(-1)),
-            ("Onglet suivant", "ctrl+page_down", lambda: self.step_tab(1)),
+            ("Terminal précédent", "ctrl+page_up", lambda: self.step(-1)),
+            ("Terminal suivant", "ctrl+page_down", lambda: self.step(1)),
             ("Agrandir le texte", "ctrl+plus", lambda: self.zoom(0.1)),
             ("Réduire le texte", "ctrl+minus", lambda: self.zoom(-0.1)),
             ("Plein écran", "f11", self.toggle_fullscreen),
@@ -115,7 +115,8 @@ class Window(Gtk.ApplicationWindow):
             b.set_tooltip_text(self.tip(text))
             b.connect("toggled", lambda w, n=name: w.get_active() and self.show_page(n))
             self.nav[name] = b
-            pages.pack_start(b, False, False, 0)
+            if name != "terminals":  # la liste des sessions y mène
+                pages.pack_start(b, False, False, 0)
         for text, command, ic, cb in (
                 ("Réglages", "Réglages", "emblem-system-symbolic", lambda: self.settings()),
                 ("Aide", "Raccourcis", "help-browser-symbolic", lambda: dialogs.shortcuts(self, self.commands))):
@@ -126,7 +127,8 @@ class Window(Gtk.ApplicationWindow):
             self.nav[command] = b
         foot = add_classes(box(False, 2, self.nav.pop("Réglages"), self.nav.pop("Raccourcis")), "pages")
 
-        self.side = List()
+        self.side, self.side_pane = List(), None
+        self.side.connect("row-activated", lambda *_: self.select_side())
         self.side.state("Chargement des sessions…")
         self.side_box = add_classes(box(True, 0, pages), "side")
         self.side_box.pack_start(scrolled(self.side), True, True, 0)
@@ -633,9 +635,8 @@ class Window(Gtk.ApplicationWindow):
 
     # ── Terminaux ────────────────────────────────────────────────────────────
     def build_terminals(self):
-        self.nb = Gtk.Notebook(scrollable=True)
+        self.nb = Gtk.Notebook(show_tabs=False)  # une page par terminal ou groupe divisé, choisie dans la liste de gauche
         self.nb.connect("switch-page", self.on_switch)
-        self.nb.connect("page-reordered", lambda *_: self.refresh_tabs())
         empty = box(True, 12, label("Aucun terminal ouvert.", "dim"), button("Nouvelle session", self.new_session),
                     button("Nouveau shell", self.new_shell))
         empty.set_halign(Gtk.Align.CENTER)
@@ -648,32 +649,21 @@ class Window(Gtk.ApplicationWindow):
     def add_tab(self, pane, focus=True):
         root = box()
         root.pack_start(pane, True, True, 0)
-        root.sign, root.text, root.num = Gtk.Box(), label(pane.name()), label("", "dim")
-        close = button("", lambda: self.close_tab(root), "flat", icon_name="window-close-symbolic", tip="Fermer l'onglet")
-        root.tab = box(False, 6, close)
-        middle = box(False, 6, root.sign, root.text)
-        middle.set_halign(Gtk.Align.CENTER)
-        root.tab.pack_start(middle, True, True, 0)
-        root.tab.pack_start(root.num, False, False, 0)
-        root.tab.show_all()
         root.show()
         self.panes.append(pane)
         self.tabs.set_visible_child_name("tabs")
-        n = self.nb.append_page(root, root.tab)
-        self.nb.set_tab_reorderable(root, True)
-        self.nb.child_set_property(root, "tab-expand", True)
-        self.nb.set_show_tabs(n > 0)
+        n = self.nb.append_page(root)
         if focus:
             self.nb.set_current_page(n)
             self.focus(pane)
         else:
             root.last = pane
-        self.refresh_tabs()
+        self.refresh_panes()
         self.refresh()
 
     def root_of(self, pane):
         w = pane
-        while w and not hasattr(w, "sign"):
+        while w and w.get_parent() is not self.nb:
             w = w.get_parent()
         return w
 
@@ -701,11 +691,12 @@ class Window(Gtk.ApplicationWindow):
         self.refresh_bar()
         return False
 
-    def on_switch(self, _, root, num):
-        last = getattr(root, "last", None)
-        if last in self.panes:
-            GLib.idle_add(lambda: last in self.panes and self.stack.get_visible_child_name() == "terminals"
-                          and self.focus(last) and False)
+    def on_switch(self, *_):
+        def later():  # le panneau courant a pu changer entre-temps
+            if self.shown_pane():
+                self.focus(self.shown_pane())
+            return False
+        GLib.idle_add(later)
 
     def current(self):
         """Panneau courant, même si une autre page est affichée."""
@@ -724,11 +715,12 @@ class Window(Gtk.ApplicationWindow):
         if self.current() and self.stack.get_visible_child_name() == "terminals":
             act(self.current())
 
-    def step_tab(self, step):
-        n = self.nb.get_n_pages()
-        if n:
-            self.nb.set_current_page((self.nb.get_current_page() + step) % n)
-            self.show_page("terminals")
+    def step(self, step):
+        """Terminal voisin de cette fenêtre, dans l'ordre de la liste."""
+        panes = [r.pane for r in self.side.get_children() if getattr(r, "pane", None) in self.panes]
+        if panes:
+            here = self.current()
+            self.focus(panes[(panes.index(here) + step) % len(panes)] if here in panes else panes[0])
 
     def split(self, vertical):
         cur = self.current()
@@ -791,18 +783,10 @@ class Window(Gtk.ApplicationWindow):
         else:
             self.nb.remove_page(self.nb.page_num(root))
             root.destroy()
-            self.nb.set_show_tabs(self.nb.get_n_pages() > 1)
             if not self.nb.get_n_pages():
                 self.tabs.set_visible_child_name("empty")
+        self.refresh_panes()
         self.refresh()
-
-    def close_tab(self, root):
-        stops = [p for p in self.tab_panes(root) if p.would_stop()]
-        if stops and not self.confirm("Fermer cet onglet ?", f"{len(stops)} session(s) Claude s'arrêtent. "
-                                      "Tu pourras les reprendre depuis l'accueil.", "Fermer"):
-            return
-        for p in self.tab_panes(root):
-            self.close_pane(p, ask=False)
 
     def new_shell(self, cwd=None):
         self.add_tab(Pane(self, cwd or self.cwd()))
@@ -885,11 +869,10 @@ class Window(Gtk.ApplicationWindow):
             before = {s["sessionId"] for s in self.live}
             self.live, self.infos, self.usage, self.links = res
             self.match_panes()
-            self.refresh_side()
+            self.refresh_panes()
             self.refresh_queue()
             self.refresh_prs()
             self.poll_prs()
-            self.refresh_tabs()
             self.refresh_budget()
             self.save_open()
             if before != {s["sessionId"] for s in self.live}:
@@ -964,6 +947,8 @@ class Window(Gtk.ApplicationWindow):
             "\n".join(lines + ([f"{closed} PR mergée(s) ou fermée(s)"] if closed else []))
 
     def refresh_side(self):
+        if self.usage is None:  # premier relevé en cours
+            return
         groups = {g: [] for g, _ in theme.GROUPS}
         for s in self.live:
             groups[theme.group(s["state"])].append(s)
@@ -972,7 +957,10 @@ class Window(Gtk.ApplicationWindow):
         shown = {g: [(s, self.name_of(s), self.meta(s), short_age((s.get("statusUpdatedAt") or 0) / 1000), self.over_limit(s),
                       self.pr_badge(s), self.cost_of(s))
                      for s in ss] for g, ss in groups.items() if ss}
-        sig = repr({g: [(s["sessionId"], s["state"], bool(s["pane"]), *x) for s, *x in v] for g, v in shown.items()})
+        held = [s["pane"] for s in self.live]
+        others = [(p, p.name(), p.state()) for p in self.panes if p not in held]  # shells, sessions qui démarrent ou terminées
+        sig = repr([{g: [(s["sessionId"], s["state"], id(s["pane"]), *x) for s, *x in v] for g, v in shown.items()},
+                    [(id(p), p.sid, *x) for p, *x in others]])
         if sig == self.side_sig:
             return
         self.side_sig = sig
@@ -984,46 +972,59 @@ class Window(Gtk.ApplicationWindow):
                 signs += [icon(*theme.CI[badge[0]][:2])] if badge[0] else []
                 top = spread(label(name), *signs, label(age, "dim"), spacing=6)
                 place = "" if s["pane"] else "Arrière-plan" if s.get("jobId") else "Autre terminal"
-                r = row(box(False, 8, status_icon(s["state"])), sid=s["sessionId"],
+                r = row(box(False, 8, status_icon(s["state"])), sid=s["sessionId"], pane=s["pane"],
                         action=lambda s=s: self.open_session(s))
                 r.get_child().pack_start(box(True, 2, top, spread(label(meta, "dim"), label(cost, "dim"))), True, True, 0)
                 if s.get("jobId") and s.get("kind") != "interactive":
                     r.get_child().pack_start(button("", lambda s=s: self.stop_session(s), "flat", tip="Arrêter cette session",
                                                     icon_name="media-playback-stop-symbolic"), False, False, 0)
+                if s["pane"]:
+                    r.get_child().pack_start(self.close_button(s["pane"]), False, False, 0)
+                elif not s.get("jobId"):
+                    r.get_child().set_margin_end(30)  # place du bouton Fermer, pour aligner les âges
                 r.set_tooltip_text("\n".join(filter(None, [name, meta, tilde(s.get("cwd") or ""), place,
                                                            *over, badge[1]])))
                 rows.append(r)
+        for title, want in (("DÉMARRAGE", lambda p: p.args is not None and not p.exited), ("SHELLS", lambda p: p.args is None),
+                            ("TERMINÉES", lambda p: p.args is not None and p.exited)):
+            found = [(p, name, state) for p, name, state in others if want(p)]
+            if found:
+                rows.append(row(label(f"{title} ({len(found)})"), "head"))
+            for p, name, state in found:
+                sign = status_icon(state) if state else icon("utilities-terminal-symbolic", "mfg")
+                r = row(box(False, 8, sign), sid=p.sid or f"pane-{id(p)}", pane=p, action=lambda p=p: self.focus(p))
+                r.get_child().pack_start(label(name), True, True, 0)
+                r.get_child().pack_start(self.close_button(p), False, False, 0)
+                r.set_tooltip_text(name)
+                rows.append(r)
         self.side.refill(rows)
+        self.select_side()
         self.side.empty("Aucune session en cours.", "Nouvelle session", self.new_session)
 
-    def refresh_tabs(self):
-        for n in range(self.nb.get_n_pages()):
-            root = self.nb.get_nth_page(n)
-            panes = self.tab_panes(root)
-            if not panes:
-                continue
-            last = getattr(root, "last", None)
-            p = last if last in panes else panes[0]
-            state = next((x.state() for want in ("waiting", "unread") for x in panes if x.state() == want), p.state())
-            sig = (p.name(), state, n)
-            if getattr(root, "sig", None) == sig:
-                continue
-            root.sig = sig
-            root.text.set_text(p.name())
-            root.text.set_width_chars(min(10, len(p.name()) + 1))
-            root.num.set_text(str(n + 1) if n < 9 else "")
-            for c in root.sign.get_children():
-                c.destroy()
-            word = theme.status(state)[2] if state else "Shell"
-            root.sign.add(status_icon(state) if state else icon("utilities-terminal-symbolic", "mfg"))
-            root.sign.show_all()
-            root.tab.set_tooltip_text(f"{p.name()} : {word}" + (f" (Alt+{n + 1})" if n < 9 else ""))
-            root.tab.get_accessible().set_name(f"{p.name()}, {word}")
+    def close_button(self, pane):
+        keeps = pane.attached and not pane.exited
+        return button("", lambda: self.close_pane(pane), "flat", "close", icon_name="window-close-symbolic",
+                      tip="Fermer ce panneau, la session continue" if keeps else "Fermer")
+
+    def refresh_panes(self):
+        """À appeler quand un terminal s'ouvre, se renomme ou change d'état."""
+        self.refresh_side()
         self.refresh_bar()
+
+    def select_side(self):
+        """La ligne choisie est toujours celle du terminal affiché, ou aucune sur les autres pages."""
+        self.side_pane = self.shown_pane()
+        r = next((r for r in self.side.get_children() if self.side_pane and getattr(r, "pane", None) is self.side_pane), None)
+        if r:
+            self.side.select_row(r)
+        else:
+            self.side.unselect_all()
 
     def refresh_bar(self):
         """Titre de la fenêtre, et état du panneau courant dans la barre du bas."""
         pane, state = self.shown_pane(), ""
+        if pane is not self.side_pane:
+            self.select_side()
         if pane:
             s = next((s for s in self.live if s.get("pane") is pane), None)
             title, state = pane.name(), pane.state()
@@ -1109,13 +1110,13 @@ class Window(Gtk.ApplicationWindow):
         return bool(act)
 
     def on_alt(self, ev):
-        """Alt+1 à 9 : onglet de ce rang, par la position de la touche (un clavier AZERTY demande Maj pour un chiffre)."""
+        """Alt+1 à 9 : ligne de ce rang dans la liste. Lu par la position de la touche : en AZERTY, un chiffre demande Maj."""
         n = ev.hardware_keycode - 10
         extra = ev.state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)
-        if extra or not 0 <= n < min(9, self.nb.get_n_pages()):
+        rows = [r for r in self.side.get_children() if r.action]
+        if extra or not 0 <= n < min(9, len(rows)):
             return False
-        self.nb.set_current_page(n)
-        self.show_page("terminals")
+        rows[n].action()
         return True
 
     def palette(self):

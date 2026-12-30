@@ -2,8 +2,7 @@
 
 ### Requirement: Show status without relying on colour
 
-Every session status SHALL have a shape and a word as well as a colour, in the list and in the tabs. In a tab, the word
-SHALL be in the tooltip and in the accessible name.
+Every session status SHALL have a shape and a word as well as a colour, in the list and in the status bar.
 
 #### Scenario: Greyscale display
 
@@ -13,18 +12,38 @@ SHALL be in the tooltip and in the accessible name.
 ### Requirement: Order sessions by need for attention
 
 The session list SHALL group sessions in this order: to handle (waiting, unread), working (busy, shell), ready (idle). An
-ended session SHALL leave the list and keep its tab. A passed limit SHALL add a mark and SHALL NOT change the group. The list
-SHALL keep the focused row in place
-when the order changes.
+ended session SHALL move to the last group while its terminal is open. A passed limit SHALL add a mark and SHALL NOT change the
+group. The list SHALL keep the focused row in place when the order changes.
 
 #### Scenario: A session starts to wait
 
 - **WHEN** a working session asks a question
 - **THEN** it moves to the first group and the keyboard focus stays on the same session
 
+### Requirement: Show every open terminal in one list
+
+The list SHALL show the live sessions, then the starting sessions, the shells and the ended sessions whose terminal is still
+open. The selected row SHALL be the terminal on screen, however the user reached it. Each row whose terminal is in this window
+SHALL have a button that closes it, with the same question as the shortcut.
+
+#### Scenario: Reach a terminal without the list
+
+- **WHEN** the user goes to another terminal with a shortcut, the palette or a click in a split pane
+- **THEN** the row of that terminal becomes the selected row
+
+#### Scenario: Session of another terminal
+
+- **WHEN** the user clicks a session that runs in another terminal
+- **THEN** a message says how to open it here, and the selection returns to the terminal on screen
+
+#### Scenario: Close from the list
+
+- **WHEN** the user closes a row that is not the terminal on screen
+- **THEN** the terminal on screen stays and keeps the focus
+
 ### Requirement: Separate pages from terminals
 
-Pages SHALL be reached from the top of the sidebar, which marks the current page. Tabs SHALL hold terminals only.
+Pages SHALL be reached from the top of the sidebar, which marks the current page.
 
 #### Scenario: Many terminals
 
@@ -38,18 +57,12 @@ Pages SHALL be reached from the top of the sidebar, which marks the current page
 
 ### Requirement: Follow the window habits of macOS
 
-The window buttons SHALL be on the left. Tabs SHALL share the width of the bar, and Alt+1 to 9 SHALL open the tab of that rank.
-The tab bar SHALL hide when only one tab is open. In a split tab, the panes without focus SHALL be dimmed. A bar at the bottom
-SHALL show the folder, status, model and context of the current pane.
+The window buttons SHALL be on the left. Alt+1 to 9 SHALL open the row of that rank in the list. In a split terminal, the panes
+without focus SHALL be dimmed. A bar at the bottom SHALL show the folder, status, model and context of the current pane.
 
-#### Scenario: Only one tab
+#### Scenario: No row of that rank
 
-- **WHEN** one terminal is open
-- **THEN** no tab bar shows, the title bar names the terminal and the status bar shows its status
-
-#### Scenario: No tab of that rank
-
-- **WHEN** two tabs are open and the user presses Alt+5
+- **WHEN** the list has two rows and the user presses Alt+5
 - **THEN** the program in the terminal receives the keys
 
 ### Requirement: Reach every action by keyboard

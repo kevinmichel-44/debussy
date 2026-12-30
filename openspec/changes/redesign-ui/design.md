@@ -30,20 +30,21 @@ sets the colours, and a proportional font keeps the terminal distinct from the i
 
 ## Decisions
 
-**D1. Layout.** The user asked for a macOS window close to iTerm. One sidebar holds the pages, then the sessions. Tabs hold
-terminals only. This replaces the first layout, which had a separate rail of icons.
+**D1. Layout.** The user asked for a macOS window close to iTerm. One sidebar holds the pages, then everything that is open.
+There are no tabs: they repeated the list, with less detail, and the two selections could differ.
 
 ```
 +------------------------------------------------------------------------------+
 | o o o  [=]                 prefect key                          [?] [>_] [+] |
 +----------------------+-------------------------------------------------------+
-| À traiter          2 |      ? prefect key   1    |      > Accès AWS   2      |
-| Accueil              +-------------------------------------------------------+
+| À traiter          2 |                                                       |
+| Accueil              |                                                       |
 | Worktrees            |                                                       |
-| Terminaux            |   terminal                                            |
-| À TRAITER (2)        |                                                       |
-| ? prefect key    3 m |                                                       |
+| À TRAITER (2)        |   terminal                                            |
+| ? prefect key  3 m x |                                                       |
 |   Opus 5.6 · 256k    |                                                       |
+| SHELLS (1)           |                                                       |
+| > ~/src/padam      x |                                                       |
 | Réglages  Aide       |                                                       |
 +----------------------+-------------------------------------------------------+
 | ? ~/src/padam · Attend ta réponse · Opus 5.6 · ctx 40 %       5 h : 10 %  2 $ |
@@ -51,8 +52,11 @@ terminals only. This replaces the first layout, which had a separate rail of ico
 ```
 
 - Window buttons are round and on the left. Their sign shows on hover.
-- Tabs share the full width. The close button shows on hover, the rank on the right matches Alt+1 to 9. One tab alone hides the bar.
-- In a split tab, the panes without focus are dimmed. No border.
+- After the live sessions, the list shows the starting sessions, the shells, then the ended sessions whose terminal is open.
+- The selected row is the terminal on screen. No row is selected on the other pages.
+- The close button of a row shows on hover and on the selected row. A session that runs in another terminal has none.
+- Alt+1 to 9 opens the row of that rank. Ctrl+Page up and down follow the order of the list.
+- In a split terminal, each pane has its row, and the panes without focus are dimmed. No border.
 - The status bar shows the current pane on the left, and the limits and the cost of the day on the right.
 - The palette has no title bar.
 - The sidebar hides with Ctrl+Maj+B. The status bar then shows the number of sessions to handle.
@@ -98,4 +102,4 @@ of each command. It replaces no shortcut.
 
 - [Moved pages break habits] → Existing shortcuts keep their action.
 - [Ctrl+Maj+P or B may be used by a program in the terminal] → The app takes only Ctrl+Maj combinations, and Alt+1 to 9 for the
-  tabs that exist. gnome-terminal does the same.
+  rows that exist. gnome-terminal does the same for its tabs.

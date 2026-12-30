@@ -40,7 +40,7 @@ class Pane(Gtk.Box):
         t.connect("focus-in-event", lambda *_: win.set_active(self))
         t.connect("button-press-event", self.on_click)
         t.connect("key-press-event", self.on_key)
-        t.connect("window-title-changed", lambda *_: win.refresh_tabs())
+        t.connect("window-title-changed", lambda *_: win.refresh_panes())
         row = box(False)
         row.pack_start(t, True, True, 0)
         bar = Gtk.Scrollbar(orientation=Gtk.Orientation.VERTICAL, adjustment=t.get_vadjustment())

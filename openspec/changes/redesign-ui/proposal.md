@@ -9,7 +9,7 @@ in the window reveals.
 ## What Changes
 
 - Order the side list by need for attention, and give each status a shape and a word.
-- Put the pages in a fixed navigation, apart from the terminal tabs.
+- Put the pages in a fixed navigation, and every open terminal in one list.
 - Add a settings dialog. It takes the budgets from the home page, and the folders that only `config.json` holds today.
 - Add a command palette and a shortcut sheet.
 - Define empty, loading, error and success states for every list.
