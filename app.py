@@ -17,6 +17,7 @@ import prs  # noqa: E402
 import search  # noqa: E402
 import theme  # noqa: E402
 from emblem import Emblem  # noqa: E402
+from extensions import Extensions  # noqa: E402
 from terminal import SHELL, Pane  # noqa: E402
 from widgets import (List, add_classes, ago, background, basename, box, button, clock, duration, icon, label, level,  # noqa: E402
                      row, scrolled, set_class, short_age, size, spread, status_icon, tilde, usd)
@@ -24,6 +25,7 @@ from widgets import (List, add_classes, ago, background, basename, box, button, 
 APP_ID = "io.github.cc_home"
 PAGES = (("queue", "À traiter", "view-list-bullet-symbolic"), ("home", "Accueil", "user-home-symbolic"),
          ("worktrees", "Worktrees", "folder-symbolic"),
+         ("extensions", "Extensions", "application-x-addon-symbolic"),
          ("terminals", "Terminaux", "utilities-terminal-symbolic"))
 
 
@@ -48,6 +50,7 @@ class Window(Gtk.ApplicationWindow):
             ("À traiter", "ctrl+shift+a", lambda: self.show_page("queue")),
             ("Accueil", "ctrl+shift+h", lambda: self.show_page("home")),
             ("Worktrees", "ctrl+shift+g", lambda: self.show_page("worktrees")),
+            ("Extensions", "ctrl+shift+x", lambda: self.show_page("extensions")),
             ("Terminaux", "ctrl+shift+l", lambda: self.show_page("terminals")),
             ("Afficher ou masquer la liste des sessions", "ctrl+shift+b", self.toggle_side),
             ("Diviser à droite", "ctrl+shift+d", lambda: self.split(False)),
@@ -104,6 +107,8 @@ class Window(Gtk.ApplicationWindow):
         self.stack.add_named(self.build_home(), "home")
         self.stack.add_named(self.build_queue(), "queue")
         self.stack.add_named(self.build_worktrees(), "worktrees")
+        self.extensions = Extensions(self)
+        self.stack.add_named(self.extensions, "extensions")
         self.stack.add_named(self.build_terminals(), "terminals")
 
         pages = add_classes(box(True, 2), "pages")
@@ -162,6 +167,8 @@ class Window(Gtk.ApplicationWindow):
         self.nav[name].set_active(True)
         if name == "worktrees" and not self.repos_loaded:
             self.load_repos()
+        if name == "extensions":
+            self.extensions.open()
         if name == "terminals" and self.current():
             self.current().term.grab_focus()
         self.refresh_bar()
