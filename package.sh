@@ -29,7 +29,7 @@ Package: debussy
 Version: $version
 Architecture: all
 Maintainer: kevinmichel-44 <kevinmichel-44@users.noreply.github.com>
-Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-vte-2.91, librsvg2-common, adwaita-icon-theme, git
+Depends: python3 (>= 3.10), python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-vte-2.91, librsvg2-common, adwaita-icon-theme, gsettings-desktop-schemas, git
 Recommends: gh
 Conflicts: cc-home
 Replaces: cc-home
