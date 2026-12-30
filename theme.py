@@ -137,6 +137,8 @@ button.primary { background: %(fg)s; color: %(ink)s; }
 button.primary:hover { background: %(white)s; }
 button.primary:disabled { background: transparent; color: %(mfg)s; }
 button.flat { background: transparent; border-color: transparent; padding: 2px 6px; }
+button.job { font-weight: 400; }
+button.job:disabled { color: %(fg)s; }
 button.search { color: %(mfg)s; border-color: %(mfg)s; background: %(card)s; }
 entry, spinbutton, textview, textview text { background: %(card)s; color: %(fg)s; }
 entry, spinbutton { border: 1px solid %(mfg)s; border-radius: 6px; box-shadow: none; }

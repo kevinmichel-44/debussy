@@ -183,6 +183,12 @@ def duration(s):
     return f"{s // 86400} j {s % 86400 // 3600} h" if s >= 86400 else f"{s // 3600} h {s % 3600 // 60:02d}"
 
 
+def clock(s):
+    """Durée qui défile, à la seconde."""
+    s = max(0, int(s))
+    return f"{s} s" if s < 60 else f"{s // 60} min {s % 60:02d} s" if s < 3600 else f"{s // 3600} h {s % 3600 // 60:02d}"
+
+
 def short_age(ts):
     s = max(0, time.time() - ts)
     return "" if s < 60 else f"{int(s // 60)} min" if s < 3600 else f"{int(s // 3600)} h" if s < 86400 else f"{int(s // 86400)} j"
