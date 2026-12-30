@@ -73,7 +73,7 @@ def script(w):
     w.show_page("home")
     yield 600
     subprocess.run(["screencapture", "-x", SHOT.replace(".png", "-accueil.png")])
-    check("boutons Mac", "titlebutton.close" in theme.apply("Padam"))
+    check("boutons Mac", "titlebutton.close" in theme.apply(theme.DEFAULT))
     line = subprocess.run(["bash", "-c", json.loads(app.core.statusline_settings())["statusLine"]["command"]],
                           text=True, capture_output=True,
                           input=json.dumps({"session_id": "a-1", "cost": {"total_cost_usd": 1.5}}))

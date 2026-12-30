@@ -19,15 +19,14 @@ import system  # noqa: E402
 import theme  # noqa: E402
 from emblem import Emblem  # noqa: E402
 from extensions import Extensions  # noqa: E402
+from glyphs import Glyph, tool  # noqa: E402
 from terminal import SHELL, Pane  # noqa: E402
 from widgets import (List, add_classes, ago, background, basename, box, button, clock, duration, icon, label, level,  # noqa: E402
                      open_url, row, scrolled, set_class, short_age, size, spread, status_icon, tilde, usd)
 
 APP_ID = "io.github.debussy"
-PAGES = (("queue", "À traiter", "view-list-bullet-symbolic"), ("home", "Accueil", "user-home-symbolic"),
-         ("worktrees", "Worktrees", "folder-symbolic"),
-         ("extensions", "Extensions", "application-x-addon-symbolic"),
-         ("terminals", "Terminaux", "utilities-terminal-symbolic"))
+PAGES = (("queue", "À traiter"), ("home", "Accueil"), ("worktrees", "Worktrees"), ("extensions", "Extensions"),
+         ("terminals", "Terminaux"))
 
 
 # Touches 1 à 9, et leur modificateur. Sur Mac, Option sert à écrire des signes comme { ou [.
@@ -83,7 +82,8 @@ class Window(Gtk.ApplicationWindow):
         ]
         self.keymap = {k: f for _, k, f in self.commands if k}
         self.css = Gtk.CssProvider()
-        self.css.load_from_data(theme.apply(self.cfg["palette"]).encode())
+        self.gtk_theme = Gtk.Settings.get_default().get_property("gtk-theme-name") or ""
+        self.apply_theme(self.cfg["palette"])
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.build()
         self.connect("key-press-event", self.on_key)
@@ -123,11 +123,11 @@ class Window(Gtk.ApplicationWindow):
         self.heading = add_classes(Gtk.Label(ellipsize=Pango.EllipsizeMode.END), "title")
         hb.set_custom_title(self.heading)
         side = "Afficher ou masquer la liste des sessions"
-        hb.pack_start(button("", self.toggle_side, "flat", tip=self.tip(side), icon_name="sidebar-show-symbolic"))
-        for text, ic, cb in (("Nouvelle session", "list-add-symbolic", self.new_session),
-                             ("Nouveau shell", "utilities-terminal-symbolic", self.new_shell),
-                             ("Rechercher ou lancer", "system-search-symbolic", self.palette)):
-            hb.pack_end(button("", cb, "flat", tip=self.tip(text), icon_name=ic))
+        hb.pack_start(tool("sidebar", self.tip(side), self.toggle_side))
+        for text, ic, cb in (("Nouvelle session", "plus", self.new_session),
+                             ("Nouveau shell", "terminal", self.new_shell),
+                             ("Rechercher ou lancer", "search", self.palette)):
+            hb.pack_end(tool(ic, self.tip(text), cb))
         self.set_titlebar(hb)
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
@@ -140,24 +140,25 @@ class Window(Gtk.ApplicationWindow):
 
         pages = add_classes(box(True, 2), "pages")
         self.nav, first = {}, None
-        for name, text, ic in PAGES:
+        for name, text in PAGES:
             b = Gtk.RadioButton.new_from_widget(first)
             first = first or b
             b.set_mode(False)
-            b.add(spread(box(False, 8, icon(ic), label(text))))
+            if name != "terminals":  # sans bouton : la liste des sessions y mène
+                b.add(spread(box(False, 10, Glyph(name), label(text))))
             if name == "queue":
                 self.count = add_classes(Gtk.Label(no_show_all=True, valign=Gtk.Align.CENTER), "badge")
                 b.get_child().pack_end(self.count, False, False, 0)
             b.set_tooltip_text(self.tip(text))
             b.connect("toggled", lambda w, n=name: w.get_active() and self.show_page(n))
             self.nav[name] = b
-            if name != "terminals":  # la liste des sessions y mène
+            if name != "terminals":
                 pages.pack_start(b, False, False, 0)
         for text, command, ic, cb in (
-                ("Réglages", "Réglages", "emblem-system-symbolic", lambda: self.settings()),
-                ("Aide", "Raccourcis", "help-browser-symbolic", lambda: dialogs.shortcuts(self, self.commands))):
+                ("Réglages", "Réglages", "settings", lambda: self.settings()),
+                ("Aide", "Raccourcis", "help", lambda: dialogs.shortcuts(self, self.commands))):
             b = Gtk.Button()
-            b.add(box(False, 8, icon(ic), label(text)))
+            b.add(box(False, 8, Glyph(ic), label(text)))
             b.set_tooltip_text(self.tip(command))
             b.connect("clicked", lambda _, f=cb: f())
             self.nav[command] = b
@@ -1099,7 +1100,7 @@ class Window(Gtk.ApplicationWindow):
             title, state = pane.name(), pane.state()
             text = " · ".join(filter(None, [tilde(self.pane_cwd(pane)), self.meta(s) if s else "", self.cost_of(s) if s else ""]))
         else:
-            title = next(t for n, t, _ in PAGES if n == self.stack.get_visible_child_name())
+            title = next(t for n, t in PAGES if n == self.stack.get_visible_child_name())
             text = f"{len(self.live)} session(s) en cours"
         if (title, state, text) == self.bar_sig:
             return
@@ -1221,9 +1222,16 @@ class Window(Gtk.ApplicationWindow):
                 return self.focus(found[0])
         self.say("Aucune autre session à traiter dans cette fenêtre.")
 
+    def apply_theme(self, name):
+        """Le thème GTK du bureau dessine le reste : il passe en clair ou en sombre avec celui de Debussy."""
+        light, gtk = theme.is_light(name), Gtk.Settings.get_default()
+        gtk.set_property("gtk-application-prefer-dark-theme", not light)
+        gtk.set_property("gtk-theme-name", self.gtk_theme.removesuffix("-dark") if light else self.gtk_theme)
+        self.css.load_from_data(theme.apply(name).encode())
+
     def set_palette(self, name):
         self.set_cfg("palette", name)
-        self.css.load_from_data(theme.apply(name).encode())
+        self.apply_theme(name)
         self.queue_draw()  # les emblèmes sont dessinés sans CSS
         for p in self.panes:
             p.set_palette(name)
@@ -1253,10 +1261,8 @@ def main():
     def activate(a):
         if a.get_active_window():
             return a.get_active_window().present()
-        gtk = Gtk.Settings.get_default()
-        gtk.set_property("gtk-application-prefer-dark-theme", True)
         if system.MAC:  # ailleurs, les boutons de fenêtre sont ceux du bureau
-            gtk.set_property("gtk-decoration-layout", "close,minimize,maximize:")
+            Gtk.Settings.get_default().set_property("gtk-decoration-layout", "close,minimize,maximize:")
         a.win = Window(a)
         if system.MAC:  # « Quitter » dans la barre de menus et le Dock
             leave = Gio.SimpleAction.new("quit", None)

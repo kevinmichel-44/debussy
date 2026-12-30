@@ -10,11 +10,12 @@ gi.require_version("Gtk", "3.0")
 gi.require_foreign("cairo")
 from gi.repository import GLib, Gtk  # noqa: E402
 
-from theme import T, status  # noqa: E402
+from theme import T, contrast, status  # noqa: E402
 from widgets import rgba as parse  # noqa: E402
 
 LOGO = cairo.ImageSurface.create_from_png(f"{os.path.dirname(os.path.realpath(__file__))}/icons/logo.png")
-RINGS = ("#c05533", "#e18a2f", "#efdfc4")  # couleurs des rubans de l'icône
+RINGS = ("#c05533", "#e18a2f")  # couleurs des rubans de l'icône. Le troisième suit le fond
+CREAM, BROWN = "#efdfc4", "#8a6242"
 SIZE = 30
 TURN = 6  # secondes par tour
 FPS = 12
@@ -38,7 +39,8 @@ def draw(c, size, state, now, still=False):
         c.fill()
     c.save()
     c.rotate(0 if still or not busy else now % TURN / TURN * 2 * math.pi)
-    for i, colour in enumerate(() if ended else RINGS):
+    third = CREAM if contrast(CREAM, T["subtle"]) >= 3 else BROWN  # crème sur fond clair : invisible
+    for i, colour in enumerate(() if ended else (*RINGS, third)):
         c.save()
         c.rotate(i * math.pi / 3)
         c.scale(1, 0.74)

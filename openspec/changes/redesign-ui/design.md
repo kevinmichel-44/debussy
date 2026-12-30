@@ -4,7 +4,7 @@
 
 Debussy is used all day, by keyboard, beside running terminals. The terminal needs the space. The rest must be read at a glance.
 Method: the ui-ux-pro-max skill, dials density 9, motion 2, variance 3, then its accessibility and feedback rules.
-The skill also proposed its own palette and JetBrains Mono for all text. Both are rejected: the Padam Mobility Design System
+The skill also proposed its own palette and JetBrains Mono for all text. Both are rejected: the chosen theme
 sets the colours, and a proportional font keeps the terminal distinct from the interface.
 
 ## Review
@@ -60,7 +60,7 @@ There are no tabs: they repeated the list, with less detail, and the two selecti
 - The status bar shows the current pane on the left, and the limits and the cost of the day on the right.
 - The palette has no title bar.
 - The sidebar hides with Ctrl+Maj+B. The status bar then shows the number of sessions to handle.
-- Colours are those of the Padam Mobility Design System by default. The user can choose another theme in the settings.
+- Colours come from the theme that the user chooses in the settings, Catppuccin Mocha by default.
 - Shortcuts stay on Ctrl+Maj. GNOME takes many Super combinations, so Super cannot stand for Cmd.
 
 **D2. Status signs.** Shape, colour and word together. Icons come from the system symbolic set, never emoji.
@@ -78,8 +78,9 @@ In the session list and in the queue, the sign is the emblem of the app: the Cla
 
 The small sign stays in the palette and in the status bar, where the emblem is too small to read.
 
-**D3. Tokens.** One table in the code, for the Padam theme. The other themes derive the same tokens from their terminal colours, and
-each text token is made lighter until it reaches 4.5:1 on every surface. Contrast is measured on the page background `#0b0f2a`.
+**D3. Tokens.** One table in the code. Each theme derives the same tokens from its terminal colours, and
+each text token is made lighter, or darker on a light theme, until it reaches 4.5:1 on every surface. The values below are those of
+the first theme, since removed.
 
 | Token | Value | Contrast | Use |
 |---|---|---|---|
