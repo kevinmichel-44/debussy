@@ -12,7 +12,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install GTK and VTE
         run: brew install --quiet gtk+3 vte3 pygobject3 adwaita-icon-theme
       - name: Test
@@ -22,6 +22,10 @@ jobs:
           $PY -m unittest
       - name: Check the window
         run: mkdir -p shots; $(brew --prefix)/bin/python3 mac/check.py shots/source.png
-      - uses: actions/upload-artifact@v4
+      - name: Build
+        run: ./mac/build.sh "${VERSION:-0.0.0}"
+      - name: Check the app
+        run: ./mac/check-app.sh dist/*.dmg shots/app.png
+      - uses: actions/upload-artifact@v7
         if: always()
         with: {name: shots, path: shots}

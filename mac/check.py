@@ -15,7 +15,7 @@ sys.path.insert(0, ROOT)
 import app  # noqa: E402
 import system  # noqa: E402
 import theme  # noqa: E402
-from gi.repository import Gdk, GLib, Gtk  # noqa: E402
+from gi.repository import Gdk, GLib, Gtk, Vte  # noqa: E402
 
 FAILED = []
 ICONS = ("application-x-addon", "content-loading", "dialog-error", "dialog-password", "dialog-question", "dialog-warning",
@@ -52,7 +52,7 @@ def script(w):
     p.term.feed_child(f"cd {D}/été; echo $((40+2)) $LANG\n".encode())
     yield 1500
     check(f"dossier du shell : {w.pane_cwd(p)}", os.path.basename(w.pane_cwd(p)) == "été")
-    text = p.term.get_text_range(0, 0, 40, 200, None)[0] if hasattr(p.term, "get_text_range") else ""
+    text = p.term.get_text_format(Vte.Format.TEXT) or ""
     print(text.strip())
     check("le terminal affiche le résultat", "42" in text)
     with open(f"{D}/claude/sessions/1.json", "w") as f:
