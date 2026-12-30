@@ -8,7 +8,6 @@ trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
 app="$root/usr/share/debussy"
 for f in *.py; do [[ $f == test_* ]] || [[ $f == main.py ]] || install -Dm644 "$f" "$app/$f"; done
-install -Dm644 icons/logo.png "$app/icons/logo.png"
 install -Dm644 README.md "$root/usr/share/doc/debussy/README.md"
 install -Dm644 LICENSE "$root/usr/share/doc/debussy/copyright"
 install -Dm644 icons/LICENSE-lucide.txt "$root/usr/share/doc/debussy/LICENSE-lucide.txt"

@@ -11,4 +11,4 @@ The `claude` command must be installed. `gh` is optional and gives the state of 
 Debussy was called cc-home. Your settings and costs are kept. On Ubuntu and Debian, the package replaces the old one. On macOS, move the old
 `cc-home.app` to the trash.
 
-The icon uses the Claude symbol, a trademark of Anthropic. Private use only.
+Debussy is an independent project: Anthropic does not sponsor, endorse or maintain it. Claude is a trademark of Anthropic.
