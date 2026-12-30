@@ -2,7 +2,7 @@
 
 ## Context
 
-cc-home is used all day, by keyboard, beside running terminals. The terminal needs the space. The rest must be read at a glance.
+Debussy is used all day, by keyboard, beside running terminals. The terminal needs the space. The rest must be read at a glance.
 Method: the ui-ux-pro-max skill, dials density 9, motion 2, variance 3, then its accessibility and feedback rules.
 The skill also proposed its own palette and JetBrains Mono for all text. Both are rejected: the Padam Mobility Design System
 sets the colours, and a proportional font keeps the terminal distinct from the interface.

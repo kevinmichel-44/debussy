@@ -2,4 +2,4 @@ __pycache__/
 *.pyc
 dist/
 build/
-mac/cc-home.icns
+mac/debussy.icns

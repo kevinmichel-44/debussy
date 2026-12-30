@@ -8,7 +8,7 @@ import time
 
 ROOT, SHOT, D = os.path.dirname(os.path.dirname(os.path.abspath(__file__))), sys.argv[1], os.path.realpath(tempfile.mkdtemp())
 os.makedirs(f"{D}/claude/sessions")
-os.environ.update(CLAUDE_CONFIG_DIR=f"{D}/claude", CC_HOME_STATE=f"{D}/state", CC_HOME_CONFIG=f"{D}/c.json")
+os.environ.update(CLAUDE_CONFIG_DIR=f"{D}/claude", DEBUSSY_STATE=f"{D}/state", DEBUSSY_CONFIG=f"{D}/c.json")
 with open(f"{D}/c.json", "w") as f:
     json.dump({"github": False, "roots": [D]}, f)
 sys.path.insert(0, ROOT)
@@ -78,7 +78,7 @@ def script(w):
                           text=True, capture_output=True,
                           input=json.dumps({"session_id": "a-1", "cost": {"total_cost_usd": 1.5}}))
     check(f"relevé d'usage {line.stderr}", line.returncode == 0 and os.path.exists(f"{D}/state/usage/a-1.json"))
-    system.notify("cc-home", "Essai é")
+    system.notify("Debussy", "Essai é")
     print("RÉSULTAT", "échec : " + ", ".join(FAILED) if FAILED else "OK", flush=True)
     os._exit(bool(FAILED))
 

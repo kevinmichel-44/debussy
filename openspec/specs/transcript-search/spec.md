@@ -38,4 +38,4 @@ The app SHALL NOT write the searched text or the extracts to disk.
 #### Scenario: After a search
 
 - **WHEN** a search ends
-- **THEN** no file of cc-home contains the text or the results
+- **THEN** no file of Debussy contains the text or the results

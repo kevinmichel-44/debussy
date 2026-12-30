@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 MAC = sys.platform == "darwin"
-FROZEN = getattr(sys, "frozen", False)  # dans cc-home.app
+FROZEN = getattr(sys, "frozen", False)  # dans Debussy.app
 if MAC:
     LIB = ctypes.CDLL("/usr/lib/libproc.dylib")
 
@@ -97,7 +97,7 @@ def prepare():
 
 
 def clean():
-    """Retire les chemins internes de cc-home.app : un programme lancé dans un terminal ne doit pas les suivre."""
+    """Retire les chemins internes de Debussy.app : un programme lancé dans un terminal ne doit pas les suivre."""
     if FROZEN:
         for k, v in list(os.environ.items()):
             if sys._MEIPASS in v or k.startswith("_PYI") or k == "GDK_PIXBUF_MODULE_FILE":

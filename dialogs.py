@@ -14,7 +14,7 @@ EFFORTS = ["Par défaut", "low", "medium", "high", "xhigh", "max"]
 NUMBERS = [
     ("daily_budget_usd", "Alerte par jour ($)", "0 = pas d'alerte", 5),
     ("session_budget_usd", "Alerte par session ($)", "0 = pas d'alerte", 5),
-    ("context_pct", "Alerte de contexte (%)", "Sessions lancées depuis cc-home. 0 = pas d'alerte", 5),
+    ("context_pct", "Alerte de contexte (%)", "Sessions lancées depuis Debussy. 0 = pas d'alerte", 5),
     ("context_tokens", "Alerte de contexte (tokens)", "Autres sessions, dont la fenêtre est inconnue. 0 = pas d'alerte", 10_000),
 ]
 
@@ -324,7 +324,7 @@ def settings(win):
     buf.connect("changed", lambda *_: win.set_cfg("roots", show_roots()))
     area = d.get_content_area()
     area.add(box(True, 8, grid(rows), github, keep, label("Dossiers des dépôts git"), roots, note,
-                 label("Le coût est une estimation, relevée pour les sessions lancées depuis cc-home.", "dim", wrap=True)))
+                 label("Le coût est une estimation, relevée pour les sessions lancées depuis Debussy.", "dim", wrap=True)))
     d.show_all()
     d.run()
     for s in numbers:

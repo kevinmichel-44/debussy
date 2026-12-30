@@ -1,4 +1,4 @@
-# cc-home
+# Debussy
 
 Terminal léger pour piloter ses sessions Claude Code : sessions, budget, worktrees, dans une seule fenêtre.
 Python système + GTK 3 + VTE (le moteur de gnome-terminal). Pas d'Electron, pas de daemon. Seul appel réseau automatique :
@@ -7,16 +7,16 @@ Python système + GTK 3 + VTE (le moteur de gnome-terminal). Pas d'Electron, pas
 
 ## Installer
 
-Télécharge la [dernière version](https://github.com/kevinmichel-44/cc-home/releases/latest).
+Télécharge la [dernière version](https://github.com/kevinmichel-44/debussy/releases/latest).
 
-- **Mac** (puce Apple, macOS 15 ou plus récent) : ouvre le `.dmg` et glisse cc-home dans Applications. L'application n'est pas
-  signée par un compte Apple. Autorise-la une fois : `xattr -dr com.apple.quarantine /Applications/cc-home.app`.
-- **Ubuntu, Debian** : `sudo apt install ./cc-home_*_all.deb`. Pour désinstaller : `sudo apt remove cc-home`.
+- **Mac** (puce Apple, macOS 15 ou plus récent) : ouvre le `.dmg` et glisse Debussy dans Applications. L'application n'est pas
+  signée par un compte Apple. Autorise-la une fois : `xattr -dr com.apple.quarantine /Applications/Debussy.app`.
+- **Ubuntu, Debian** : `sudo apt install ./debussy_*_all.deb`. Pour désinstaller : `sudo apt remove debussy`.
 
 Depuis les sources, sur Linux :
 
 ```bash
-./install.sh              # crée ~/.local/bin/cc-home et l'entrée de menu
+./install.sh              # crée ~/.local/bin/debussy et l'entrée de menu
 ./install.sh --uninstall  # à lancer avant d'installer le .deb : les sources passent devant le paquet
 ```
 
@@ -44,19 +44,19 @@ Publier : pousse un tag `v1.2.3`. GitHub Actions construit, essaie et publie le 
 - Sur Mac, Cmd remplace Ctrl+Maj : Cmd+T, Cmd+P, Cmd+1 à 9. Un clic sur une notification n'ouvre pas la session.
 - Extensions montre ce qui vaut pour toi partout. Un plugin réglé dans un projet garde le réglage de ce projet.
 - Une session ouverte dans un autre terminal est visible, mais pas ouvrable ici. Il faut la quitter, puis la reprendre.
-- Le coût est une estimation de Claude Code. Il n'est relevé que pour les sessions lancées depuis cc-home.
+- Le coût est une estimation de Claude Code. Il n'est relevé que pour les sessions lancées depuis Debussy.
 - Un seuil de budget ou de contexte déclenche une notification. Il ne bloque pas la session.
 - Sans ce réglage, fermer la fenêtre arrête ses sessions. L'accueil propose de les rouvrir.
 - `~/.claude/sessions` et les transcripts sont des formats internes : une version de Claude Code peut les changer.
 
 ## Fichiers
 
-- `system.py` : ce qui change entre Linux et macOS. `mac/` : construction et essais de cc-home.app.
+- `system.py` : ce qui change entre Linux et macOS. `mac/` : construction et essais de Debussy.app.
 - `core.py` : données. `app.py` : fenêtre. `terminal.py`, `dialogs.py`, `widgets.py`, `theme.py` : ses briques.
 - `extensions.py` : page Extensions. `plugins.py` : lecture et commandes des plugins et serveurs MCP.
 - `emblem.py` : emblème animé d'une session. `prs.py` : état des PR. `search.py` : recherche dans les conversations.
 - Tests : `/usr/bin/python3 -m unittest`.
-- `~/.config/cc-home/config.json` : seuils, zoom, modèles, `roots` (dossiers où chercher les dépôts).
-- `~/.local/state/cc-home/` : coûts relevés, dernières sessions ouvertes.
+- `~/.config/debussy/config.json` : seuils, zoom, modèles, `roots` (dossiers où chercher les dépôts).
+- `~/.local/state/debussy/` : coûts relevés, dernières sessions ouvertes.
 - `icons/` : icône de l'application. Elle reprend le symbole de Claude, une marque d'Anthropic : usage privé seulement.
 - `openspec/` : spécifications.

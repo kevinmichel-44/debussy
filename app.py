@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""cc-home : terminal léger pour piloter ses sessions Claude Code."""
+"""Debussy : terminal léger pour piloter ses sessions Claude Code."""
 import os
 import shutil
 import sys
@@ -23,7 +23,7 @@ from terminal import SHELL, Pane  # noqa: E402
 from widgets import (List, add_classes, ago, background, basename, box, button, clock, duration, icon, label, level,  # noqa: E402
                      open_url, row, scrolled, set_class, short_age, size, spread, status_icon, tilde, usd)
 
-APP_ID = "io.github.cc_home"
+APP_ID = "io.github.debussy"
 PAGES = (("queue", "À traiter", "view-list-bullet-symbolic"), ("home", "Accueil", "user-home-symbolic"),
          ("worktrees", "Worktrees", "folder-symbolic"),
          ("extensions", "Extensions", "application-x-addon-symbolic"),
@@ -39,7 +39,7 @@ class Window(Gtk.ApplicationWindow):
     MAX_JOBS = 6  # jobs détaillés par PR
 
     def __init__(self, app):
-        super().__init__(application=app, title="cc-home")
+        super().__init__(application=app, title="Debussy")
         screen = Gdk.Display.get_default()
         area = self.area = (screen.get_primary_monitor() or screen.get_monitor(0)).get_workarea()
         self.set_default_size(min(1400, area.width), min(880, area.height - 40))  # 40 : barre de titre
@@ -538,7 +538,7 @@ class Window(Gtk.ApplicationWindow):
                 try:
                     out.append((r, core.list_worktrees(r)))
                 except Exception as e:  # un dépôt cassé ne cache pas les autres
-                    print(f"cc-home: {r}: {e}", file=sys.stderr)
+                    print(f"debussy: {r}: {e}", file=sys.stderr)
             return sorted(out, key=lambda x: -len(x[1]))
 
         def done(rows, err):
@@ -567,7 +567,7 @@ class Window(Gtk.ApplicationWindow):
                 try:
                     merged = prs.merged_heads(core.git(repo, "remote", "get-url", "origin"), [w["head"] for w in wts])
                 except Exception as e:  # sans GitHub, les commits non poussés bloquent, comme avant
-                    print(f"cc-home: {repo}: {e}", file=sys.stderr)
+                    print(f"debussy: {repo}: {e}", file=sys.stderr)
             return wts, system.cwds(), merged
 
         def listed(res, err):
@@ -1105,7 +1105,7 @@ class Window(Gtk.ApplicationWindow):
             return
         self.bar_sig = title, state, text
         self.heading.set_text(title)
-        self.set_title(f"{title} – cc-home")
+        self.set_title(f"{title} – Debussy")
         self.bar_text.set_text(text)
         for c in self.bar_sign.get_children():
             c.destroy()
@@ -1236,7 +1236,7 @@ class Window(Gtk.ApplicationWindow):
     def on_close(self, *_):
         stops = [p for p in self.panes if p.would_stop()]
         return bool(stops) and not self.confirm(
-            "Quitter cc-home ?", f"{len(stops)} session(s) Claude s'arrêtent. L'accueil proposera de les rouvrir.", "Quitter")
+            "Quitter Debussy ?", f"{len(stops)} session(s) Claude s'arrêtent. L'accueil proposera de les rouvrir.", "Quitter")
 
 
 def main():
@@ -1245,7 +1245,7 @@ def main():
         for k in [k for k in os.environ if k.startswith(("CLAUDE_CODE_", "CLAUDE_PID", "CLAUDE_EFFORT")) or k == "CLAUDECODE"]:
             del os.environ[k]
     if not shutil.which(SHELL):
-        sys.exit(f"cc-home : shell introuvable ({SHELL})")
+        sys.exit(f"debussy : shell introuvable ({SHELL})")
     GLib.set_prgname(APP_ID)
     Gtk.Window.set_default_icon_name(APP_ID)
     app = Gtk.Application(application_id=APP_ID)

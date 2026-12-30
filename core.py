@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Données de cc-home : sessions Claude, coûts, worktrees. Aucune dépendance, aucun appel réseau."""
+"""Données de Debussy : sessions Claude, coûts, worktrees. Aucune dépendance, aucun appel réseau."""
 import glob
 import json
 import os
@@ -15,8 +15,25 @@ import system
 
 HOME = os.path.expanduser("~")
 CLAUDE = os.environ.get("CLAUDE_CONFIG_DIR") or f"{HOME}/.claude"
-STATE = os.environ.get("CC_HOME_STATE") or f"{HOME}/.local/state/cc-home"
-CONFIG = os.environ.get("CC_HOME_CONFIG") or f"{HOME}/.config/cc-home/config.json"
+STATE = os.environ.get("DEBUSSY_STATE") or f"{HOME}/.local/state/debussy"
+CONFIG = os.environ.get("DEBUSSY_CONFIG") or f"{HOME}/.config/debussy/config.json"
+
+
+def take_over(old, new):
+    """Reprend un dossier de cc-home, l'ancien nom. Le lien laissé à sa place sert une ancienne version encore ouverte."""
+    if os.path.isdir(old) and not os.path.islink(old) and not os.path.exists(new):
+        try:
+            os.rename(old, new)
+            os.symlink(new, old)
+        except OSError as e:  # une autre fenêtre vient de le faire
+            print(f"debussy: {old}: {e}", file=sys.stderr)
+
+
+if "DEBUSSY_STATE" not in os.environ:
+    take_over(f"{HOME}/.local/state/cc-home", STATE)
+if "DEBUSSY_CONFIG" not in os.environ:
+    take_over(f"{HOME}/.config/cc-home", os.path.dirname(CONFIG))
+
 DEFAULTS = {
     "roots": ["~/Documents/project", "~/src", "~/orca/projects"],
     "daily_budget_usd": 0,  # 0 = pas d'alerte
@@ -348,9 +365,9 @@ def statusline_main():
     """Enregistre l'usage, puis affiche la status line habituelle de l'utilisateur."""
     raw = sys.stdin.read()
     try:
-        record_usage(json.loads(raw), bool(os.environ.get("CC_HOME_RESUMED")))
+        record_usage(json.loads(raw), bool(os.environ.get("DEBUSSY_RESUMED") or os.environ.get("CC_HOME_RESUMED")))
     except Exception as e:  # la status line doit s'afficher même si le relevé échoue
-        print(f"cc-home: {e}", file=sys.stderr)
+        print(f"debussy: {e}", file=sys.stderr)
     cmd = ((read_json(f"{CLAUDE}/settings.json") or {}).get("statusLine") or {}).get("command")
     if cmd and "core.py" not in cmd:
         subprocess.run(["bash", "-c", cmd], input=raw, text=True)

@@ -1,4 +1,4 @@
-"""Entrée de cc-home.app : la fenêtre, ou le relevé d'usage que Claude Code lance à chaque message."""
+"""Entrée de Debussy.app : la fenêtre, ou le relevé d'usage que Claude Code lance à chaque message."""
 import sys
 
 if sys.argv[1:] == ["statusline"]:

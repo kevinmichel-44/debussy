@@ -73,7 +73,7 @@ class Pane(Gtk.Box):
         else:
             opts = [] if self.attached or self.tool else ["--settings", core.statusline_settings()]
             argv = core.claude_argv(*opts, *self.args)
-            env = ["CC_HOME_RESUMED=1"] if "--resume" in self.args else []
+            env = ["DEBUSSY_RESUMED=1"] if "--resume" in self.args else []
         cwd = self.cwd if os.path.isdir(self.cwd) else core.HOME
         self.term.spawn_async(Vte.PtyFlags.DEFAULT, cwd, argv, env, GLib.SpawnFlags.DEFAULT,
                               None, None, -1, None, self.on_spawn)

@@ -8,7 +8,7 @@ from datetime import date
 from unittest import mock
 
 T = tempfile.mkdtemp()
-os.environ.update(CLAUDE_CONFIG_DIR=f"{T}/claude", CC_HOME_STATE=f"{T}/state", CC_HOME_CONFIG=f"{T}/c.json")
+os.environ.update(CLAUDE_CONFIG_DIR=f"{T}/claude", DEBUSSY_STATE=f"{T}/state", DEBUSSY_CONFIG=f"{T}/c.json")
 import core
 import system
 if not core.STATE.startswith(T):
@@ -17,6 +17,26 @@ if not core.STATE.startswith(T):
 
 def sh(cwd, *a):
     subprocess.run(a, cwd=cwd, check=True, capture_output=True)
+
+
+class TakeOver(unittest.TestCase):
+    def test_moves_once_and_keeps_the_old_path(self):
+        d = tempfile.mkdtemp(dir=T)
+        old, new = f"{d}/cc-home", f"{d}/debussy"
+        core.take_over(old, new)  # rien à reprendre
+        self.assertEqual(os.listdir(d), [])
+        core.write_json(f"{old}/a.json", 1)
+        core.take_over(old, new)
+        core.write_json(f"{old}/a.json", 2)  # une ancienne version écrit encore
+        core.take_over(old, new)
+        self.assertEqual((core.read_json(f"{new}/a.json"), os.listdir(new)), (2, ["a.json"]))
+
+    def test_never_overwrites(self):
+        d = tempfile.mkdtemp(dir=T)
+        core.write_json(f"{d}/cc-home/a.json", 1)
+        core.write_json(f"{d}/debussy/a.json", 2)
+        core.take_over(f"{d}/cc-home", f"{d}/debussy")
+        self.assertEqual([core.read_json(f"{d}/{n}/a.json") for n in ("cc-home", "debussy")], [1, 2])
 
 
 class Config(unittest.TestCase):
