@@ -21,9 +21,10 @@ class Theme(unittest.TestCase):
             with self.subTest(theme=name):
                 self.assertEqual(t.keys(), theme.T.keys())
                 self.assertGreaterEqual(theme.contrast(t["white"], t["select"]), 4.5)
-                for back in ("fg", "strong", "warn", "link", "ring"):  # bouton principal, pastilles
+                for back in ("fg", "strong", "warn", "link", "ring", "danger"):  # boutons pleins, pastilles
                     self.assertGreaterEqual(theme.contrast(t["ink"], t[back]), 4.5)
                 self.assertGreaterEqual(theme.contrast(t["primary"], t["bg"]), 3)
+                self.assertGreaterEqual(theme.contrast(t["primary"], t["card"]), 3)  # colonnes de coût
 
     def test_window_buttons_follow_the_system(self):
         for platform, ours in (("linux", False), ("darwin", True)):

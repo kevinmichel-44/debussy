@@ -1,15 +1,19 @@
 """Petites briques GTK partagées par les pages."""
+import math
 import os
 import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 
 import gi
 
 gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
+gi.require_version("PangoCairo", "1.0")
+gi.require_foreign("cairo")
+from gi.repository import Gdk, GLib, Gtk, Pango, PangoCairo  # noqa: E402
 
 import core  # noqa: E402
 import lang  # noqa: E402
@@ -152,6 +156,67 @@ class List(Gtk.ListBox):
                 self.select_row(r)
             if sid and sid == held:
                 r.grab_focus()
+
+
+class Days(Gtk.DrawingArea):
+    """Coût par jour, en colonnes. Le trait est l'alerte par jour. Chaque colonne donne sa valeur au survol."""
+
+    STEP, WIDE, FOOT = 18, 12, 16
+
+    def __init__(self):
+        super().__init__(has_tooltip=True, valign=Gtk.Align.END, halign=Gtk.Align.END)
+        self.set_size_request(7 * self.STEP, 76)
+        self.days, self.limit = [], 0
+        self.connect("draw", self.draw_days)
+        self.connect("query-tooltip", self.tell)
+
+    def show(self, days, limit):
+        """days : [(date ISO, coût)], du plus ancien au plus récent."""
+        if (days, limit) != (self.days, self.limit):
+            self.days, self.limit = days, limit
+            self.get_accessible().set_name(tr("Coût par jour") + tr(" : ") + ", ".join(self.text(*d) for d in days))
+            self.queue_draw()
+
+    @staticmethod
+    def text(day, cost):
+        d = date.fromisoformat(day)
+        return f"{tr('lun mar mer jeu ven sam dim').split()[d.weekday()]} {d.day}{tr(' : ')}{usd(cost)}"
+
+    def tell(self, _, x, y, keyboard, tip):
+        i = int(x // self.STEP)
+        if keyboard or not 0 <= i < len(self.days):
+            return False
+        tip.set_text(self.text(*self.days[i]))
+        return True
+
+    def draw_days(self, _, c):
+        def use(token):
+            c.set_source_rgb(*list(rgba(theme.T[token]))[:3])
+        room = self.get_allocated_height() - self.FOOT
+        most = max((v for _, v in self.days), default=0)
+        limit = self.limit if self.limit <= 2 * most else 0  # trop haut, le trait écraserait les colonnes
+        scale = (room - 2) / (max(most, limit) or 1)
+        for i, (day, cost) in enumerate(self.days):
+            x, h, last = i * self.STEP + (self.STEP - self.WIDE) / 2, max(cost * scale, 1), i == len(self.days) - 1
+            r = min(3, h)
+            use("primary" if cost else "border")
+            c.move_to(x, room)
+            c.arc(x + r, room - h + r, r, math.pi, 1.5 * math.pi)
+            c.arc(x + self.WIDE - r, room - h + r, r, 1.5 * math.pi, 2 * math.pi)
+            c.line_to(x + self.WIDE, room)
+            c.fill()
+            use("fg" if last else "mfg")
+            text = self.create_pango_layout(tr("L M M J V S D").split()[date.fromisoformat(day).weekday()])
+            text.set_font_description(Pango.FontDescription("bold 8" if last else "8"))
+            c.move_to(x + (self.WIDE - text.get_pixel_size()[0]) / 2, room + 2)
+            PangoCairo.show_layout(c, text)
+        if limit:
+            use("mfg")
+            c.set_line_width(1)
+            c.set_dash([3, 3])
+            c.move_to(0, round(room - limit * scale) + 0.5)
+            c.rel_line_to(len(self.days) * self.STEP, 0)
+            c.stroke()
 
 
 def background(work, done):

@@ -38,7 +38,7 @@ Sessions are sorted by urgency: waiting for an answer, at work, ready. The circl
 
 ### Follow your budget
 
-The home page shows your 5-hour and 7-day limits and your cost. You can set alerts on cost and context. From there you can also
+The home page shows your 5-hour and 7-day limits and your cost per day. You can set alerts on cost and context. From there you can also
 search your past conversations and resume one.
 
 ![Limits, cost and past sessions](docs/home.png)
