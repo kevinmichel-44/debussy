@@ -12,6 +12,7 @@ import unicodedata
 from datetime import date, timedelta
 
 import system
+from lang import tr
 
 HOME = os.path.expanduser("~")
 CLAUDE = os.environ.get("CLAUDE_CONFIG_DIR") or f"{HOME}/.claude"
@@ -42,6 +43,7 @@ DEFAULTS = {
     "context_tokens": 300_000,
     "font_scale": 1.0,
     "palette": "Catppuccin Mocha",  # thème, voir theme.PALETTES
+    "language": "",  # voir lang.NAMES
     "github": True,
     "templates": [],
     "story_repo": "",
@@ -75,7 +77,7 @@ def config_error():
     """Pourquoi le fichier de réglages est illisible, ou vide."""
     try:
         with open(CONFIG) as f:
-            return "" if isinstance(json.load(f), dict) else "un objet JSON est attendu"
+            return "" if isinstance(json.load(f), dict) else tr("un objet JSON est attendu")
     except FileNotFoundError:
         return ""
     except (OSError, ValueError) as e:
@@ -90,7 +92,7 @@ def save_config(key, value):
     """Change une clé et garde le reste du fichier, écrit à la main ou non. Rend les réglages à jour."""
     error = config_error()
     if error:
-        raise ValueError(f"{CONFIG} est illisible, il n'est pas modifié : {error}")
+        raise ValueError(tr("{path} est illisible, il n'est pas modifié : {err}", path=CONFIG, err=error))
     write_json(CONFIG, {**load_config(), key: value})
     return load_config()
 
@@ -201,7 +203,7 @@ def reason(state, waiting_for, info):
     if waiting_for == "permission prompt":
         what = given.get("command") or given.get("file_path") or given.get("url") or ""
         what = " ".join(map(str, what)) if isinstance(what, list) else str(what)
-        return " : ".join(filter(None, ["Autorisation demandée", " ".join(filter(None, [ask.get("name"), what]))]))
+        return tr(" : ").join(filter(None, [tr("Autorisation demandée"), " ".join(filter(None, [ask.get("name"), what]))]))
     return ""
 
 
@@ -259,7 +261,7 @@ def story_number(text):
 def story_prompt(text):
     """Premier message. Garde l'URL si elle est donnée."""
     ref = text.strip() if "://" in text else f"sc-{story_number(text)}"
-    return f"Lis la story Shortcut {ref} et ses commentaires, puis propose un plan avant de coder."
+    return tr("Lis la story Shortcut {ref} et ses commentaires, puis propose un plan avant de coder.", ref=ref)
 
 
 def names_story(number, *texts):
@@ -354,10 +356,10 @@ def start_background(cwd, args):
     try:
         out = run_claude(cwd, "--bg", "--settings", settings, *args)
     except subprocess.TimeoutExpired:  # peut-être lancée : une seconde session enverrait deux fois le message
-        raise LookupError("Claude Code ne répond pas. Regarde dans la liste si la session est lancée.")
+        raise LookupError(tr("Claude Code ne répond pas. Regarde dans la liste si la session est lancée."))
     m = re.search(r"backgrounded · (\w+)", out)
     if not m:
-        raise LookupError("La session est lancée, mais son identifiant est illisible. Ouvre-la depuis la liste.")
+        raise LookupError(tr("La session est lancée, mais son identifiant est illisible. Ouvre-la depuis la liste."))
     return m[1]
 
 
@@ -378,7 +380,7 @@ def git(path, *args):
     r = subprocess.run(["git", "-C", path, *args], capture_output=True, text=True, errors="replace",
                        timeout=60, env={**os.environ, "GIT_OPTIONAL_LOCKS": "0", "LC_ALL": "C"})
     if r.returncode:
-        raise RuntimeError(r.stderr.strip() or f"git {args[0]} : code {r.returncode}")
+        raise RuntimeError(r.stderr.strip() or tr("git {command} : code {code}", command=args[0], code=r.returncode))
     return r.stdout
 
 
@@ -432,25 +434,25 @@ def inside(path, parent):
 def worktree_state(w, busy=None, merged=()):
     """Raisons qui bloquent la suppression. Liste vide = supprimable. merged : têtes de PR mergées."""
     if w["main"]:
-        return {"age": 0, "blocks": ["dépôt principal"]}
+        return {"age": 0, "blocks": [tr("dépôt principal")]}
     if w["missing"]:
-        return {"age": 0, "blocks": ["dossier absent"]}
+        return {"age": 0, "blocks": [tr("dossier absent")]}
     p, blocks = w["path"], []
     if w["locked"]:
-        blocks.append("verrouillé")
+        blocks.append(tr("verrouillé"))
     n = len(git(p, "status", "--porcelain", "--untracked-files=normal").splitlines())
     if n:
-        blocks.append(f"{n} fichier(s) non commité(s)")
+        blocks.append(tr("{n} fichier(s) non commité(s)", n=n))
     n = sum(inside(x["path"], p) and x["path"] != p and not x["missing"] for x in list_worktrees(p))
     if n:
-        blocks.append(f"contient {n} autre(s) worktree(s)")
+        blocks.append(tr("contient {n} autre(s) worktree(s)", n=n))
     n = int(git(p, "rev-list", "--count", "HEAD", "--not", "--remotes"))
     is_merged = git(p, "rev-parse", "HEAD").strip() in merged
     if n and not is_merged:
-        blocks.append(f"{n} commit(s) non poussé(s)")
+        blocks.append(tr("{n} commit(s) non poussé(s)", n=n))
     real = os.path.realpath(p)
     if any(inside(b, real) for b in (system.cwds() if busy is None else busy)):
-        blocks.append("utilisé par un processus")
+        blocks.append(tr("utilisé par un processus"))
     return {"age": int(git(p, "log", "-1", "--format=%ct").strip() or 0), "blocks": blocks, "merged": is_merged}
 
 
@@ -476,7 +478,7 @@ def remove_worktree(w, merged=()):
     """Revérifie l'état juste avant de supprimer. Sans --force : git garde son propre refus. La branche reste."""
     blocks = worktree_state(w, merged=merged)["blocks"]
     if blocks:
-        raise RuntimeError("Suppression bloquée : " + ", ".join(blocks))
+        raise RuntimeError(tr("Suppression bloquée : ") + ", ".join(blocks))
     git(w["repo"], "worktree", "remove", w["path"])
 
 

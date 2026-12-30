@@ -2,7 +2,9 @@
 from gi.repository import Gtk
 
 import dialogs
+import lang
 import plugins
+from lang import tr
 from terminal import Pane
 from widgets import List, add_classes, background, box, button, icon, label, row, scrolled, spread
 
@@ -11,37 +13,40 @@ SIGNS = {"ok": ("object-select-symbolic", "ok"), "login": ("dialog-password-symb
 
 
 def thousands(n):
-    return f"{n:,}".replace(",", " ")
+    return f"{n:,}" if lang.current == "en" else f"{n:,}".replace(",", " ")
 
 
 class Extensions(Gtk.Box):
     def __init__(self, win):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12, border_width=24)
         self.win, self.found, self.costs, self.loaded, self.checking, self.again = win, [], {}, False, False, False
-        self.filter = Gtk.SearchEntry(placeholder_text="Filtrer")
+        self.filter = Gtk.SearchEntry(placeholder_text=tr("Filtrer"))
         self.filter.connect("search-changed", lambda *_: (self.mcp.invalidate_filter(), self.plug.invalidate_filter()))
         self.mcp, self.plug = List(selection_mode=Gtk.SelectionMode.NONE), List(selection_mode=Gtk.SelectionMode.NONE)
         for li in (self.mcp, self.plug):
             li.set_filter_func(lambda r: self.filter.get_text().strip().lower() in r.text)
-        self.mcp_title, self.plug_title = label("Serveurs MCP", "h1"), label("Plugins", "h1")
-        self.cost = button("Coût", self.load_costs, tip="Calculer les tokens que chaque plugin ajoute à une session")
-        self.up = button("Mettre à jour", self.update, tip="Mettre à jour tous tes plugins")
+        self.mcp_title, self.plug_title = label(tr("Serveurs MCP"), "h1"), label(tr("Plugins"), "h1")
+        self.cost = button(tr("Coût"), self.load_costs, tip=tr("Calculer les tokens que chaque plugin ajoute à une session"))
+        self.up = button(tr("Mettre à jour"), self.update, tip=tr("Mettre à jour tous tes plugins"))
         self.tabs = Gtk.Stack()
         for name, text, head, li in (
-                ("mcp", "Serveurs MCP", spread(self.mcp_title, button("Ajouter…", self.add_server, tip="Ajouter un serveur MCP")),
+                ("mcp", tr("Serveurs MCP"),
+                 spread(self.mcp_title, button(tr("Ajouter…"), self.add_server, tip=tr("Ajouter un serveur MCP"))),
                  self.mcp),
-                ("plugins", "Plugins", spread(self.plug_title, self.cost, self.up,
-                                              button("Installer…", self.install, tip="Ouvrir le gestionnaire de plugins")),
+                ("plugins", tr("Plugins"), spread(self.plug_title, self.cost, self.up,
+                                              button(tr("Installer…"), self.install,
+                                                     tip=tr("Ouvrir le gestionnaire de plugins"))),
                  self.plug)):
             page = box(True, 12, head)
             page.pack_start(scrolled(li), True, True, 0)
             self.tabs.add_titled(page, name, text)
         top = box(False, 12, Gtk.StackSwitcher(stack=self.tabs, valign=Gtk.Align.CENTER))
         top.pack_start(self.filter, True, True, 0)
-        top.pack_start(button("Actualiser", self.reload), False, False, 0)
+        top.pack_start(button(tr("Actualiser"), self.reload), False, False, 0)
         self.pack_start(top, False, False, 0)
         self.pack_start(self.tabs, True, True, 0)
-        self.pack_start(label("Un changement vaut pour les prochaines sessions. Dans une session ouverte, lance /reload-plugins.",
+        self.pack_start(label(tr("Un changement vaut pour les prochaines sessions. "
+                                 "Dans une session ouverte, lance /reload-plugins."),
                               "dim", wrap=True), False, False, 0)
         add_classes(self, "page")
 
@@ -61,71 +66,75 @@ class Extensions(Gtk.Box):
             self.again = True
             return
         self.checking = True
-        self.mcp_title.set_text("Serveurs MCP : vérification…")
+        self.mcp_title.set_text(tr("Serveurs MCP : vérification…"))
         if not self.mcp.get_children():
-            self.mcp.state("Claude contacte chaque serveur, environ 10 secondes…")
+            self.mcp.state(tr("Claude contacte chaque serveur, environ 10 secondes…"))
 
         def done(found, err):
             self.checking = False
             if self.again:
                 self.again = False
                 return self.load_servers()
-            self.mcp_title.set_text("Serveurs MCP")
+            self.mcp_title.set_text(tr("Serveurs MCP"))
             if err:
-                return self.mcp.state(f"Serveurs illisibles : {err}", "Réessayer", self.load_servers)
+                return self.mcp.state(tr("Serveurs illisibles : {err}", err=err), tr("Réessayer"), self.load_servers)
             ok = sum(s["state"] == "ok" for s in found)
-            self.mcp_title.set_text(f"Serveurs MCP : {ok} connecté(s) sur {len(found)}")
+            self.mcp_title.set_text(tr("Serveurs MCP : {n} connecté(s) sur {total}", n=ok, total=len(found)))
             self.mcp.fill(self.server_row(s) for s in found)
-            self.mcp.empty("Aucun serveur MCP." if not found else "Aucun serveur ne correspond.")
+            self.mcp.empty(tr("Aucun serveur MCP.") if not found else tr("Aucun serveur ne correspond."))
         background(plugins.list_servers, done)
 
     def server_row(self, s):
         name, colour = SIGNS[s["state"]]
-        words = " : ".join(filter(None, [s["word"], s["reason"]]))
+        words = tr(" : ").join(filter(None, [tr(s["word"]), s["reason"]]))
         line = box(False, 12, icon(name, colour))
         line.pack_start(box(True, 2, label(s["name"]), label(" · ".join(filter(None, [words, s["source"], s["where"]])), "dim")),
                         True, True, 0)
         if s["state"] == "login":
-            line.pack_start(button("Connecter", lambda: self.login(s)), False, False, 0)
+            line.pack_start(button(tr("Connecter"), lambda: self.login(s)), False, False, 0)
         if s["manual"]:
-            line.pack_start(button("Supprimer", lambda: self.remove(s)), False, False, 0)
+            line.pack_start(button(tr("Supprimer"), lambda: self.remove(s)), False, False, 0)
         line.set_tooltip_text(s["reason"] or None)
         return row(line, "plain", text=f"{s['name']} {s['source']}".lower())
 
     def login(self, s):
         """Dans un terminal : Claude y affiche l'adresse si le navigateur ne s'ouvre pas."""
-        self.win.add_tab(Pane(self.win, self.win.cwd(), ["mcp", "login", s["id"]], title=f"Connexion à {s['name']}"))
+        self.win.add_tab(Pane(self.win, self.win.cwd(), ["mcp", "login", s["id"]],
+                              title=tr("Connexion à {name}", name=s["name"])))
 
     def add_server(self):
-        v = dialogs.ask(self.win, "Ajouter un serveur MCP", ["Nom", "Adresse https ou commande"], "Ajouter")
+        v = dialogs.ask(self.win, tr("Ajouter un serveur MCP"), [tr("Nom"), tr("Adresse https ou commande")], tr("Ajouter"))
         if not v:
             return
         try:
             args = plugins.server_args(*v.values())
         except ValueError as e:
-            return self.win.say(f"Serveur non ajouté : {e}.", error=True)
-        self.run(lambda: plugins.change(*args), f"« {v['Nom'].strip()} » est ajouté.", self.load_servers)
+            return self.win.say(tr("Serveur non ajouté : {err}.", err=e), error=True)
+        self.run(lambda: plugins.change(*args), tr("« {name} » est ajouté.", name=next(iter(v.values())).strip()),
+                 self.load_servers)
 
     def remove(self, s):
-        if self.win.confirm("Supprimer ce serveur MCP ?", f"« {s['name']} » et ses réglages sont retirés de Claude Code. "
-                            "Pour le retrouver, il faudra l'ajouter de nouveau.", "Supprimer"):
-            self.run(lambda: plugins.change("mcp", "remove", "--", s["id"]), f"« {s['name']} » est supprimé.", self.load_servers)
+        if self.win.confirm(tr("Supprimer ce serveur MCP ?"),
+                            tr("« {name} » et ses réglages sont retirés de Claude Code. Pour le retrouver, il faudra "
+                               "l'ajouter de nouveau.", name=s["name"]), tr("Supprimer")):
+            self.run(lambda: plugins.change("mcp", "remove", "--", s["id"]),
+                     tr("« {name} » est supprimé.", name=s["name"]), self.load_servers)
 
     def run(self, work, text, after):
         def done(_, err):
-            self.win.say(f"Commande refusée : {err}" if err else text, error=bool(err))
+            self.win.say(tr("Commande refusée : {err}", err=err) if err else text, error=bool(err))
             after()
         background(work, done)
 
     # ── Plugins ──────────────────────────────────────────────────────────────
     def load_plugins(self):
         if not self.found:
-            self.plug.state("Lecture des plugins…")
+            self.plug.state(tr("Lecture des plugins…"))
 
         def done(found, err):
             if err:
                 self.found = []
-                return self.plug.state(f"Plugins illisibles : {err}", "Réessayer", self.load_plugins)
+                return self.plug.state(tr("Plugins illisibles : {err}", err=err), tr("Réessayer"), self.load_plugins)
             self.found = found
             self.show_plugins()
         background(plugins.list_plugins, done)
@@ -133,10 +142,10 @@ class Extensions(Gtk.Box):
     def show_plugins(self):
         on = [p for p in self.found if p["enabled"]]
         total = sum(self.costs.get(p["id"]) or 0 for p in on)
-        self.plug_title.set_text(f"Plugins : {len(on)} actif(s) sur {len(self.found)}"
-                                 + (f", {thousands(total)} tokens par session" if total else ""))
+        self.plug_title.set_text(tr("Plugins : {n} actif(s) sur {total}", n=len(on), total=len(self.found))
+                                 + (tr(", {tokens} tokens par session", tokens=thousands(total)) if total else ""))
         self.plug.fill(self.plugin_row(p) for p in sorted(self.found, key=lambda p: -(self.costs.get(p["id"]) or 0)))
-        self.plug.empty("Aucun plugin." if not self.found else "Aucun plugin ne correspond.")
+        self.plug.empty(tr("Aucun plugin.") if not self.found else tr("Aucun plugin ne correspond."))
 
     def plugin_row(self, p):
         n = self.costs.get(p["id"])
@@ -145,7 +154,7 @@ class Extensions(Gtk.Box):
         if n:
             line.pack_start(label(f"{thousands(n)} tokens", "dim"), False, False, 0)
         sw = Gtk.Switch(active=p["enabled"], sensitive=not p["fixed"], valign=Gtk.Align.CENTER)
-        sw.get_accessible().set_name(f"Activer {p['name']}")
+        sw.get_accessible().set_name(tr("Activer {name}", name=p["name"]))
         sw.connect("notify::active", lambda w, _: self.toggle(p, w))
         line.pack_start(sw, False, False, 0)
         line.set_tooltip_text(p["note"])
@@ -156,8 +165,9 @@ class Extensions(Gtk.Box):
         sw.set_sensitive(False)
 
         def done(_, err):
-            self.win.say(f"« {p['name']} » n'a pas changé : {err}" if err else
-                         f"« {p['name']} » est {'activé' if on else 'désactivé'} pour les prochaines sessions.", error=bool(err))
+            self.win.say(tr("« {name} » n'a pas changé : {err}", name=p["name"], err=err) if err else
+                         tr("« {name} » est activé pour les prochaines sessions." if on else
+                            "« {name} » est désactivé pour les prochaines sessions.", name=p["name"]), error=bool(err))
             self.load_plugins()
             if p["servers"] and not err:
                 self.load_servers()
@@ -169,14 +179,15 @@ class Extensions(Gtk.Box):
     def update(self):
         ids = self.mine()
         self.up.set_sensitive(False)
-        self.win.say(f"Mise à jour de {len(ids)} plugin(s)…")
+        self.win.say(tr("Mise à jour de {n} plugin(s)…", n=len(ids)))
 
         def done(res, err):
             self.up.set_sensitive(True)
             new, failed = res or ([], [str(err)])
-            text = f"{len(new)} plugin(s) mis à jour : {', '.join(new)}." if new else "Aucune nouvelle version."
+            text = tr("{n} plugin(s) mis à jour : {names}.", n=len(new), names=", ".join(new)) if new else \
+                tr("Aucune nouvelle version.")
             if failed:
-                text = "\n".join([*([text] if new else []), "Échec de mise à jour.", *failed])
+                text = "\n".join([*([text] if new else []), tr("Échec de mise à jour."), *failed])
             self.win.say(text, error=bool(failed))
             if new:
                 self.costs = {}
@@ -185,12 +196,12 @@ class Extensions(Gtk.Box):
 
     def load_costs(self):
         self.cost.set_sensitive(False)
-        self.win.say("Calcul du coût de chaque plugin…")
+        self.win.say(tr("Calcul du coût de chaque plugin…"))
 
         def done(res, err):
             self.cost.set_sensitive(True)
             if err or not any(res.values()):
-                return self.win.say(f"Coût indisponible. {err or ''}".strip(), error=True)
+                return self.win.say(f"{tr('Coût indisponible.')} {err or ''}".strip(), error=True)
             self.costs = res
             self.show_plugins()
         ids = [p["id"] for p in self.found if p["enabled"] and not p["builtin"]]
@@ -198,4 +209,4 @@ class Extensions(Gtk.Box):
 
     def install(self):
         """Le gestionnaire de Claude montre la source d'un plugin et demande confirmation."""
-        self.win.add_tab(Pane(self.win, self.win.cwd(), ["/plugin"], title="Installer un plugin"))
+        self.win.add_tab(Pane(self.win, self.win.cwd(), ["/plugin"], title=tr("Installer un plugin")))

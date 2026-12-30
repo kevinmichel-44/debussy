@@ -6,7 +6,7 @@ your worktrees are in one window.
 ![A session at work, with the list of sessions on the left](docs/terminal.png)
 
 It uses the system Python, GTK 3 and VTE, the engine of GNOME Terminal. There is no Electron and no background service.
-The interface is in French. The screenshots show demo data.
+The interface is in English or French. The screenshots show demo data.
 
 ## Install
 
@@ -30,7 +30,7 @@ From source, on Linux:
 ### See what needs you
 
 Sessions are sorted by urgency: waiting for an answer, at work, ready. The circles around the logo turn while a session works. The
-**À traiter** page shows what each session asks, and follows the CI of its pull requests live.
+**To do** page shows what each session asks, and follows the CI of its pull requests live.
 
 ![Sessions that wait for an answer, and the CI of their pull requests](docs/queue.png)
 
@@ -57,6 +57,7 @@ Turn plugins on or off, update them, and see how many tokens each one adds to a 
 
 - Start a session from a saved prompt or a Shortcut story.
 - Choose one of ten themes, two of them light. The theme applies to the whole window.
+- Choose the language in the settings: English, French, or the language of your system.
 - Keep sessions alive after you close the window. This setting is off by default.
 
 ## Shortcuts

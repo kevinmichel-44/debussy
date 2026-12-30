@@ -1,6 +1,8 @@
 """Couleurs, signes de statut et CSS."""
 import sys
 
+from lang import tr
+
 DEFAULT = "Catppuccin Mocha"
 T = {}  # couleurs en cours, remplies par apply()
 SURFACES = ("bg", "subtle", "card", "muted", "soft")
@@ -32,7 +34,7 @@ PALETTES = {name: (bg, fg, cursor, ansi.split()) for name, bg, fg, cursor, ansi 
     ("Tokyo Night", "#1a1b26", "#c0caf5", "#c0caf5",
      "#15161e #f7768e #9ece6a #e0af68 #7aa2f7 #bb9af7 #7dcfff #a9b1d6 "
      "#414868 #f7768e #9ece6a #e0af68 #7aa2f7 #bb9af7 #7dcfff #c0caf5"),
-    ("GitHub clair", "#ffffff", "#1f2328", "#0969da",
+    ("GitHub Light", "#ffffff", "#1f2328", "#0969da",
      "#24292f #cf222e #116329 #9a6700 #0969da #8250df #1b7c83 #6e7781 "
      "#57606a #a40e26 #1a7f37 #7d4e00 #218bff #a475f9 #3192aa #8c959f"),
     ("Catppuccin Latte", "#eff1f5", "#4c4f69", "#1e66f5",
@@ -63,12 +65,17 @@ def status(name):
     return STATUS.get(name) or ("radio-symbolic", "mfg", name or "Statut inconnu")
 
 
+def word(name):
+    return tr(status(name)[2])
+
+
 def group(name):
     return next((g for g, names in GROUPS if name in names), "PRÊTES")
 
 
 def known(name):
     """Un nom inconnu, écrit à la main dans config.json ou retiré depuis, rend le thème par défaut."""
+    name = "GitHub Light" if name == "GitHub clair" else name  # son nom dans la version 1.2.0
     return name if name in list(PALETTES) else DEFAULT
 
 

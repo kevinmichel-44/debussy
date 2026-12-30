@@ -8,6 +8,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango, Vte  # noqa: E402
 
 import core  # noqa: E402
 import system  # noqa: E402
+from lang import tr  # noqa: E402
 from theme import T, palette  # noqa: E402
 from widgets import add_classes, box, open_url, rgba  # noqa: E402
 
@@ -81,7 +82,7 @@ class Pane(Gtk.Box):
     def on_spawn(self, term, pid, error, *_):
         if error:
             self.exited = True
-            term.feed(f"Échec du lancement : {error.message}\r\n".encode())
+            term.feed((tr("Échec du lancement : {err}", err=error.message) + "\r\n").encode())
         else:
             self.pid = pid
 
@@ -90,9 +91,12 @@ class Pane(Gtk.Box):
         if self.args is None:
             self.win.close_pane(self, ask=False)
             return
-        what = "Session détachée ou arrêtée" if self.attached else "Commande terminée" if self.tool else "Session terminée"
-        hint = "Entrée pour la reprendre, " if self.sid or self.attached else "Entrée pour relancer, "
-        self.term.feed(f"\r\n\x1b[2m── {what}. {hint}{"Cmd" if system.MAC else "Ctrl+Maj"}+W pour fermer. ──\x1b[0m\r\n".encode())
+        what = tr("Session détachée ou arrêtée") if self.attached else tr("Commande terminée") if self.tool else \
+            tr("Session terminée")
+        keys = "Cmd+W" if system.MAC else f"Ctrl+{tr('Maj')}+W"
+        hint = tr("{what}. Entrée pour la reprendre, {keys} pour fermer." if self.sid or self.attached else
+                  "{what}. Entrée pour relancer, {keys} pour fermer.", what=what, keys=keys)
+        self.term.feed(f"\r\n\x1b[2m── {hint} ──\x1b[0m\r\n".encode())
         if self.tool:
             self.win.extensions.load_servers()
         self.win.refresh()
@@ -113,11 +117,11 @@ class Pane(Gtk.Box):
                 return True
         if ev.button == 3:
             m = Gtk.Menu(attach_widget=t)
-            for text, cb in (("Copier", self.copy), ("Coller", t.paste_clipboard), (None, None),
-                             ("Diviser à droite", lambda: self.win.split(False)),
-                             ("Diviser en bas", lambda: self.win.split(True)), (None, None),
-                             *([("Arrêter la session", self.win.stop_current)] if self.attached else []),
-                             ("Fermer", lambda: self.win.close_pane(self))):
+            for text, cb in ((tr("Copier"), self.copy), (tr("Coller"), t.paste_clipboard), (None, None),
+                             (tr("Diviser à droite"), lambda: self.win.split(False)),
+                             (tr("Diviser en bas"), lambda: self.win.split(True)), (None, None),
+                             *([(tr("Arrêter la session"), self.win.stop_current)] if self.attached else []),
+                             (tr("Fermer"), lambda: self.win.close_pane(self))):
                 it = Gtk.MenuItem(label=text) if text else Gtk.SeparatorMenuItem()
                 if text:
                     it.connect("activate", lambda _, f=cb: f())
