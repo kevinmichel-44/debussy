@@ -14,4 +14,4 @@ in each palette.
 #### Scenario: Unknown palette
 
 - **WHEN** `config.json` names a palette that does not exist
-- **THEN** the terminal uses the Padam palette
+- **THEN** the terminal uses the default palette

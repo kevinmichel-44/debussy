@@ -48,7 +48,7 @@ class Theme(unittest.TestCase):
                     self.assertGreaterEqual(theme.contrast(colour, bg), 1.5)
                 for colour in (bg, fg, cursor, *ansi):
                     self.assertRegex(colour, "^#[0-9a-f]{6}$")
-        for unknown in ("nouvelle", "Padam", None, []):  # Padam a été retiré
+        for unknown in ("nouvelle", None, []):
             self.assertIs(theme.palette(unknown), theme.PALETTES[theme.DEFAULT])
 
     def test_two_light_themes(self):

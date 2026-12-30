@@ -99,20 +99,20 @@ class Launch(unittest.TestCase):
 
 class Story(unittest.TestCase):
     def test_forms(self):
-        for text in ("172973", "sc-172973", " SC-172973 ", "https://app.shortcut.com/padammobility/story/172973",
-                     "https://app.shortcut.com/padammobility/story/172973/un-titre?x=1"):
-            self.assertEqual(core.story_number(text), "172973", text)
+        for text in ("4242", "sc-4242", " SC-4242 ", "https://app.shortcut.com/acme/story/4242",
+                     "https://app.shortcut.com/acme/story/4242/un-titre?x=1"):
+            self.assertEqual(core.story_number(text), "4242", text)
         for text in ("", "bonjour", "sc-", "sc-12 et sc-13", "https://exemple.fr/story/12", "https://app.shortcut.com/x/epic/12"):
             self.assertEqual(core.story_number(text), "", text)
 
     def test_prompt_keeps_url(self):
-        url = "https://app.shortcut.com/padammobility/story/12/titre"
+        url = "https://app.shortcut.com/acme/story/12/titre"
         self.assertIn(url, core.story_prompt(url))
         self.assertIn(" sc-12 ", core.story_prompt("12"))
 
     def test_no_partial_number(self):
         self.assertTrue(core.names_story("123", "", "fix/sc-123/titre"))
-        self.assertTrue(core.names_story("123", "padam-k8s-sc123"))
+        self.assertTrue(core.names_story("123", "api-sc123"))
         self.assertFalse(core.names_story("123", "sc-1234", "misc-123", None))
 
 

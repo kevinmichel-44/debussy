@@ -8,7 +8,7 @@ Start or resume the work on a Shortcut story from its number or URL.
 
 ### Requirement: Prepare a session from a story
 
-The app SHALL accept `sc-172973`, `172973` or a Shortcut story URL, and SHALL fill in the worktree, the session name and the
+The app SHALL accept `sc-4242`, `4242` or a Shortcut story URL, and SHALL fill in the worktree, the session name and the
 prompt. The user SHALL be able to change them before the launch.
 
 #### Scenario: Story URL
