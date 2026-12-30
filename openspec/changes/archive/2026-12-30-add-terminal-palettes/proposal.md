@@ -7,7 +7,7 @@ The user wants to choose the colours of the terminal, as with the colour presets
 ## What Changes
 
 - Add a palette choice with a preview to the settings. It applies at once to every open terminal.
-- Keep Padam as the default. The rest of the window keeps the Padam Mobility Design System.
+- Keep the current colours as the default. The rest of the window does not change.
 
 ## Capabilities
 

@@ -44,10 +44,10 @@ There are no tabs: they repeated the list, with less detail, and the two selecti
 | ? prefect key  3 m x |                                                       |
 |   Opus 5.6 · 256k    |                                                       |
 | SHELLS (1)           |                                                       |
-| > ~/src/padam      x |                                                       |
+| > ~/src/myapp      x |                                                       |
 | Réglages  Aide       |                                                       |
 +----------------------+-------------------------------------------------------+
-| ? ~/src/padam · Attend ta réponse · Opus 5.6 · ctx 40 %       5 h : 10 %  2 $ |
+| ? ~/src/myapp · Attend ta réponse · Opus 5.6 · ctx 40 %       5 h : 10 %  2 $ |
 +------------------------------------------------------------------------------+
 ```
 
