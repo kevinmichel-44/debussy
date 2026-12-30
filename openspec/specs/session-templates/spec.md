@@ -6,13 +6,23 @@ Launch a recurring kind of session from a saved folder, model and first message.
 
 ## Requirements
 
+### Requirement: Keep the launch dialog short
+
+The launch dialog SHALL show the story, the folder and the first message. The other fields SHALL be in a closed section whose
+title names each value that is not the default. The preset field SHALL appear once a preset exists.
+
+#### Scenario: Story fills hidden fields
+
+- **WHEN** the user types a story number
+- **THEN** the title of the closed section shows the name and the worktree that the story sets
+
 ### Requirement: Save a template
 
 The app SHALL save a name, folder, model, effort, worktree choice and first prompt, and SHALL allow edit and removal.
 
 #### Scenario: Save from the launch dialog
 
-- **WHEN** the user fills in the launch dialog and selects "Enregistrer comme modèle"
+- **WHEN** the user fills in the launch dialog and selects "Save as preset…"
 - **THEN** the template appears in the launch dialog and in the palette
 
 ### Requirement: Start from a template

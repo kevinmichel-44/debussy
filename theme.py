@@ -167,10 +167,13 @@ row.head { margin-top: 8px; padding-bottom: 2px; }
 row:hover { background: %(muted)s; }
 row.head:hover, row.plain:hover { background: transparent; }
 row:selected { background: %(soft)s; color: %(fg)s; }
-row button.close { opacity: 0; padding: 2px; margin: 0; min-width: 16px; }
-row:hover button.close, row:selected button.close, row button.close:focus { opacity: 1; }
+row button.close:not(.titlebutton) { opacity: 0; padding: 0 2px; margin: 0; min-width: 16px; min-height: 18px;
+  background: %(muted)s; }
+row:selected button.close:not(.titlebutton) { background: %(soft)s; }
+row:hover button.close:not(.titlebutton), row button.close:not(.titlebutton):focus { opacity: 1; }
 .dim { color: %(mfg)s; font-size: 0.88em; }
 .head label { color: %(mfg)s; font-size: 0.82em; font-weight: 700; }
+.h2 { font-weight: 700; }
 .h1 { font-family: Epilogue, sans-serif; font-size: 1.4em; font-weight: 700; }
 .big { font-family: Epilogue, sans-serif; font-size: 1.7em; font-weight: 700; }
 .card { background: %(card)s; border: 1px solid %(border)s; border-radius: 10px; padding: 12px 16px; }
@@ -180,6 +183,9 @@ row:hover button.close, row:selected button.close, row button.close:focus { opac
 button.primary { background: %(fg)s; color: %(ink)s; }
 button.primary:hover { background: %(strong)s; }
 button.primary:disabled { background: transparent; color: %(mfg)s; }
+button.destroy:not(.titlebutton) { background: %(danger)s; color: %(ink)s; border-color: %(danger)s; }
+button.destroy:not(.titlebutton):hover { background: mix(%(danger)s, %(strong)s, 0.2); }
+button.delete:not(.titlebutton):not(:disabled) { color: %(danger)s; }
 button.flat { background: transparent; border-color: transparent; padding: 2px 6px; }
 button.job { font-weight: 400; }
 button.job:disabled { color: %(fg)s; }
@@ -213,7 +219,8 @@ levelbar block { border: none; border-radius: 3px; min-height: 6px; }
 levelbar block.filled { background: %(primary)s; } levelbar block.empty { background: transparent; }
 levelbar.warn block.filled { background: %(warn)s; } levelbar.danger block.filled { background: %(danger)s; }
 .badge { background: %(warn)s; color: %(ink)s; border-radius: 8px; padding: 0 6px; font-weight: 700; }
-.toast { background: %(card)s; border-top: 2px solid %(ok)s; padding: 8px 16px; }
+.toast { background: %(card)s; border: 1px solid %(ok)s; border-left-width: 4px; border-radius: 8px; padding: 8px 8px 8px 16px;
+  margin: 12px; box-shadow: 0 2px 8px alpha(black, 0.35); }
 .toast.error { border-color: %(danger)s; }
 menu { background: %(card)s; color: %(fg)s; }
 """

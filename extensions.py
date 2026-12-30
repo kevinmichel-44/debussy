@@ -93,7 +93,7 @@ class Extensions(Gtk.Box):
         if s["state"] == "login":
             line.pack_start(button(tr("Connecter"), lambda: self.login(s)), False, False, 0)
         if s["manual"]:
-            line.pack_start(button(tr("Supprimer"), lambda: self.remove(s)), False, False, 0)
+            line.pack_start(button(tr("Supprimer"), lambda: self.remove(s), "delete"), False, False, 0)
         line.set_tooltip_text(s["reason"] or None)
         return row(line, "plain", text=f"{s['name']} {s['source']}".lower())
 

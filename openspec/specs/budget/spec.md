@@ -24,6 +24,16 @@ The app SHALL show the 5-hour and 7-day usage with their reset time, and SHALL s
 - **WHEN** no session started here has reported its limits
 - **THEN** the card shows a dash and says when the value will be known
 
+### Requirement: Show the cost of each day
+
+The home page SHALL show the cost of the last seven days as columns, with the daily budget as a line. Each column SHALL give its
+day and its cost on hover, and to a screen reader.
+
+#### Scenario: Budget far above the costs
+
+- **WHEN** the daily budget is more than twice the highest day
+- **THEN** the line is hidden, so that the columns stay readable
+
 ### Requirement: Alert on budget
 
 The app SHALL notify once when the daily or the session budget is reached. It SHALL NOT stop the session.

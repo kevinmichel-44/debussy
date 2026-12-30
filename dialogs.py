@@ -21,11 +21,11 @@ NUMBERS = [
 ]
 
 
-def dialog(win, title, verb=None, width=520):
+def dialog(win, title, verb=None, width=520, look="primary"):
     d = Gtk.Dialog(title=title, transient_for=win, modal=True)
     d.add_button(tr("Annuler") if verb else tr("Fermer"), Gtk.ResponseType.CANCEL)
     if verb:
-        add_classes(d.add_button(verb, Gtk.ResponseType.OK), "primary")
+        add_classes(d.add_button(verb, Gtk.ResponseType.OK), look)
         d.set_default_response(Gtk.ResponseType.OK)
     d.set_default_size(width, -1)
     d.get_content_area().set_border_width(12)
@@ -33,8 +33,10 @@ def dialog(win, title, verb=None, width=520):
 
 
 def confirm(win, title, body, verb):
+    """Question avant une action qui supprime ou arrête quelque chose."""
     d = Gtk.MessageDialog(transient_for=win, modal=True, text=title, secondary_text=body)
     d.add_buttons(tr("Annuler"), Gtk.ResponseType.CANCEL, verb, Gtk.ResponseType.OK)
+    add_classes(d.get_widget_for_response(Gtk.ResponseType.OK), "destroy")
     d.set_default_response(Gtk.ResponseType.CANCEL)
     ok = d.run() == Gtk.ResponseType.OK
     d.destroy()
@@ -42,8 +44,8 @@ def confirm(win, title, body, verb):
 
 
 def confirm_list(win, title, intro, lines, verb):
-    """Confirmation dont la liste, parfois longue, défile."""
-    d = dialog(win, title, verb, width=640)
+    """Même question, avec une liste, parfois longue, qui défile."""
+    d = dialog(win, title, verb, width=640, look="destroy")
     d.set_default_response(Gtk.ResponseType.CANCEL)
     area = d.get_content_area()
     area.set_spacing(12)
@@ -127,7 +129,7 @@ class Launch:
         self.reuse.hide()
         self.saved = Gtk.ComboBoxText()
         self.saved.connect("changed", lambda *_: self.apply(self.chosen()))
-        self.forget = button(tr("Supprimer"), self.delete, tip=tr("Supprimer ce modèle de session"))
+        self.forget = button(tr("Supprimer"), self.delete, "delete", tip=tr("Supprimer ce préréglage"))
         self.folder = Gtk.FileChooserButton(title=tr("Dossier"), action=Gtk.FileChooserAction.SELECT_FOLDER)
         self.folder.set_filename(cwd)
         self.cwd = cwd
@@ -143,16 +145,32 @@ class Launch:
         self.error = label("", "danger", wrap=True)
         body = self.d.get_content_area()
         body.set_spacing(8)
-        body.add(grid(self.rows() + [(tr("Dossier"), self.folder), (tr("Modèle Claude"), self.model), (tr("Effort"), self.effort),
-                                     (tr("Nom"), self.name), (tr("Worktree"), self.worktree), (tr("Premier message"), area)]))
+        preset = spread(self.saved, self.forget)
+        first = grid([(tr("Préréglage"), preset), (tr("Story"), self.story), (tr("Dossier"), self.folder),
+                      (tr("Premier message"), area)])
+        self.preset_row = [first.get_child_at(0, 0), preset]
+        body.add(first)
         body.add(label(tr("Un champ {nom} dans le message est demandé au lancement."), "dim", wrap=True))
+        self.more = Gtk.Expander()
+        self.more.add(grid([(tr("Modèle Claude"), self.model), (tr("Effort"), self.effort), (tr("Nom"), self.name),
+                            (tr("Worktree"), self.worktree)]))
+        for w in (self.model, self.effort, self.name, self.worktree):
+            w.connect("changed", lambda *_: self.sum_up())
+        self.sum_up()
+        body.add(self.more)
         body.add(self.reuse)
         body.add(self.error)
-        self.d.get_action_area().pack_start(button(tr("Enregistrer comme modèle…"), self.save), False, False, 0)
+        keep = button(tr("Enregistrer comme préréglage…"), self.save)
+        self.d.get_action_area().pack_start(keep, False, False, 0)
+        self.d.get_action_area().set_child_secondary(keep, True)  # à gauche, loin de « Lancer »
         self.fill_saved(template)
 
-    def rows(self):
-        return [(tr("Story"), self.story), (tr("Modèle de session"), spread(self.saved, self.forget))]
+    def sum_up(self):
+        """Les options choisies se lisent sans ouvrir la partie repliée : une story en remplit deux."""
+        v = self.values()
+        tree = v["worktree"] and f"worktree {v['worktree']}"
+        self.more.set_label(tr("Options") + tr(" : ") + (" · ".join(filter(None, [v["model"], v["effort"], v["name"], tree]))
+                                                         or tr("par défaut")))
 
     # Story
     def fill_auto(self, field, value):
@@ -198,7 +216,7 @@ class Launch:
         self.worktree.set_text("")
         self.set_cwd(path)
 
-    # Modèles de session
+    # Préréglages
     def fill_saved(self, current=None):
         self.saved.remove_all()
         self.saved.append_text(tr("Aucun"))
@@ -206,6 +224,11 @@ class Launch:
         for t in titles:
             self.saved.append_text(t)
         self.saved.set_active(titles.index(current) + 1 if current in titles else 0)
+        for w in self.preset_row:
+            w.set_no_show_all(not titles)
+            w.set_visible(bool(titles))
+            if titles:
+                w.show_all()
 
     def chosen(self):
         n = self.saved.get_active()
@@ -225,19 +248,19 @@ class Launch:
 
     def save(self):
         cur = self.chosen()
-        field = tr("Nom du modèle")
-        got = ask(self.d, tr("Enregistrer comme modèle"), [field], tr("Enregistrer"))
+        field = tr("Nom du préréglage")
+        got = ask(self.d, tr("Enregistrer comme préréglage"), [field], tr("Enregistrer"))
         if got:
             title = got[field].strip()
             if any(t["title"] == title for t in self.win.cfg["templates"]) and (not cur or cur["title"] != title) and not confirm(
-                    self.d, tr("Remplacer ce modèle ?"), tr("« {name} » existe déjà.", name=title), tr("Remplacer")):
+                    self.d, tr("Remplacer ce préréglage ?"), tr("« {name} » existe déjà.", name=title), tr("Remplacer")):
                 return
             self.win.set_cfg("templates", core.save_template(self.win.cfg["templates"], title, self.values()))
             self.fill_saved(title)
 
     def delete(self):
         t = self.chosen()
-        if t and confirm(self.d, tr("Supprimer ce modèle ?"),
+        if t and confirm(self.d, tr("Supprimer ce préréglage ?"),
                          tr("« {name} » disparaît de la liste.", name=t["title"]), tr("Supprimer")):
             self.win.set_cfg("templates", [x for x in self.win.cfg["templates"] if x is not t])
             self.fill_saved()
@@ -274,7 +297,7 @@ class Launch:
     def run(self):
         self.check()
         self.d.show_all()
-        self.name.grab_focus()
+        self.story.grab_focus()
         ok = self.d.run() == Gtk.ResponseType.OK
         out = self.values() if ok else None
         story = self.story.get_text().strip()
@@ -287,7 +310,7 @@ class Launch:
 def settings(win):
     """Réglages, enregistrés à chaque changement. Rend True si la langue a changé."""
     d = dialog(win, tr("Réglages"))
-    rows = []
+    alerts, look = [], []
     for key, text, tip, step in NUMBERS:
         s = Gtk.SpinButton.new_with_range(0, 1_000_000, step)
         s.set_value(win.cfg[key])
@@ -295,12 +318,11 @@ def settings(win):
         # La molette ne change un nombre que s'il a le focus.
         s.connect("scroll-event", lambda w, _: not w.has_focus())
         s.connect("value-changed", lambda w, k=key: win.set_cfg(k, w.get_value()))
-        rows.append((tr(text), s))
-    numbers = [s for _, s in rows]
+        alerts.append((tr(text), s))
     codes = list(lang.NAMES)
     speak = combo(map(tr, lang.NAMES.values()), tr(lang.NAMES.get(win.cfg["language"], lang.NAMES[""])))
     speak.connect("changed", lambda *_: d.response(Gtk.ResponseType.APPLY))
-    rows.append((tr("Langue"), speak))
+    look.append((tr("Langue"), speak))
     names = list(theme.PALETTES)
     colors, sample = combo(names, theme.known(win.cfg["palette"])), Gtk.Label()
 
@@ -310,8 +332,7 @@ def settings(win):
         sample.set_markup(f'<span font_family="monospace" background="{bg}" foreground="{fg}">  Aa 123  {spans}  </span>')
     show_palette()
     colors.connect("changed", lambda w: (win.set_palette(w.get_active_text()), show_palette()))
-    rows.append((tr("Thème"), colors))
-    rows.append((tr("Aperçu"), sample))
+    look += [(tr("Thème"), colors), (tr("Aperçu"), sample)]
     github = Gtk.CheckButton(label=tr("Lire l'état des PR avec gh (lecture seule)"))
     github.set_active(win.cfg["github"])
     github.connect("toggled", lambda w: win.set_cfg("github", w.get_active()))
@@ -333,11 +354,15 @@ def settings(win):
     show_roots()
     buf.connect("changed", lambda *_: win.set_cfg("roots", show_roots()))
     area = d.get_content_area()
-    area.add(box(True, 8, grid(rows), github, keep, label(tr("Dossiers des dépôts git")), roots, note,
-                 label(tr("Le coût est une estimation, relevée pour les sessions lancées depuis Debussy."), "dim", wrap=True)))
+    folders = label(tr("Dossiers des dépôts git"), "dim")
+    folders.set_mnemonic_widget(roots)
+    cost = label(tr("Le coût est une estimation, relevée pour les sessions lancées depuis Debussy."), "dim", wrap=True)
+    parts = [(tr("Apparence"), [grid(look)]), (tr("Alertes"), [grid(alerts), cost]),
+             (tr("Sessions"), [github, keep, folders, roots, note])]
+    area.add(box(True, 20, *(box(True, 6, label(title, "h2"), *inside) for title, inside in parts)))
     d.show_all()
     changed = d.run() == Gtk.ResponseType.APPLY
-    for s in numbers:
+    for _, s in alerts:
         s.update()  # un nombre tapé puis Échap compte aussi
     code = codes[speak.get_active()]
     d.destroy()
@@ -354,16 +379,24 @@ def keys_label(keys):
     return "+".join(names.get(k, k.upper()) for k in keys.split("+"))
 
 
-def shortcuts(win, commands):
-    d = dialog(win, tr("Raccourcis"), width=460)
-    g = Gtk.Grid(row_spacing=6, column_spacing=24, border_width=8)
-    items = [(tr(c[0]), keys_label(c[1])) for c in commands if c[1]]
-    items += [(tr("Ligne 1 à 9 de la liste"), tr("{key}+1 à 9", key="Cmd" if system.MAC else "Alt")),
-              (tr("Ouvrir un lien"), tr("{key}+clic", key="Cmd" if system.MAC else "Ctrl"))]
-    for i, (text, keys) in enumerate(items):
-        g.attach(label(text), 0, i, 1, 1)
-        g.attach(add_classes(Gtk.Label(label=keys, halign=Gtk.Align.START), "key"), 1, i, 1, 1)
-    d.get_content_area().add(g)
+def shortcuts(win, groups):
+    """Fiche des raccourcis : un bloc par groupe, sur deux colonnes."""
+    d = dialog(win, tr("Raccourcis"), width=840)
+    more = {"Sessions": [(tr("Ligne 1 à 9 de la liste"), tr("{key}+1 à 9", key="Cmd" if system.MAC else "Alt"))],
+            "Terminal": [(tr("Ouvrir un lien"), tr("{key}+clic", key="Cmd" if system.MAC else "Ctrl"))]}
+    columns = [box(True, 20), box(True, 20)]
+    for n, (title, commands) in enumerate(groups.items()):
+        g = Gtk.Grid(row_spacing=6, column_spacing=24)
+        for i, (text, keys) in enumerate([(tr(c[0]), keys_label(c[1])) for c in commands if c[1]] + more.get(title, [])):
+            text = label(text)
+            text.set_hexpand(True)
+            g.attach(text, 0, i, 1, 1)
+            g.attach(add_classes(Gtk.Label(label=keys, halign=Gtk.Align.END), "key"), 1, i, 1, 1)
+        columns[n % 2].add(box(True, 8, label(tr(title), "h2"), g))
+    both = Gtk.Box(spacing=40, homogeneous=True, border_width=8)
+    for c in columns:
+        both.pack_start(c, True, True, 0)
+    d.get_content_area().add(both)
     d.show_all()
     d.run()
     d.destroy()

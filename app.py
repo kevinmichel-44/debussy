@@ -23,8 +23,9 @@ from extensions import Extensions  # noqa: E402
 from glyphs import Glyph, tool  # noqa: E402
 from lang import tr  # noqa: E402
 from terminal import SHELL, Pane  # noqa: E402
-from widgets import (List, add_classes, ago, background, basename, box, button, clock, duration, icon, label, level,  # noqa: E402
-                     open_url, percent, row, scrolled, set_class, short_age, size, spread, status_icon, tilde, usd)
+from widgets import (Days, List, add_classes, ago, background, basename, box, button, clock, duration, icon,  # noqa: E402
+                     label, level, open_url, percent, row, scrolled, set_class, short_age, size, spread, status_icon, tilde,
+                     usd)
 
 APP_ID = "io.github.debussy"
 PAGES = (("queue", "À traiter"), ("home", "Accueil"), ("worktrees", "Worktrees"), ("extensions", "Extensions"),
@@ -56,33 +57,42 @@ class Window(Gtk.ApplicationWindow):
         self.previous = core.read_json(f"{core.STATE}/open.json", []) or []
         self.saved_open, self.toast_timer = None, 0
         self.tracker, self.polling, self.links = prs.Tracker(), False, {}
-        # (libellé, touches, action). Source unique du clavier, de la palette et de la fiche des raccourcis.
-        self.commands = [
-            ("Rechercher ou lancer", "ctrl+shift+p", self.palette),
-            ("Nouvelle session", "ctrl+shift+n", self.new_session),
-            ("Nouveau shell", "ctrl+shift+t", self.new_shell),
-            ("Session suivante à traiter", "ctrl+shift+j", self.next_session),
-            ("À traiter", "ctrl+shift+a", lambda: self.show_page("queue")),
-            ("Accueil", "ctrl+shift+h", lambda: self.show_page("home")),
-            ("Worktrees", "ctrl+shift+g", lambda: self.show_page("worktrees")),
-            ("Extensions", "ctrl+shift+x", lambda: self.show_page("extensions")),
-            ("Terminaux", "ctrl+shift+l", lambda: self.show_page("terminals")),
-            ("Afficher ou masquer la liste des sessions", "ctrl+shift+b", self.toggle_side),
-            ("Diviser à droite", "ctrl+shift+d", lambda: self.split(False)),
-            ("Diviser en bas", "ctrl+shift+e", lambda: self.split(True)),
-            ("Fermer le panneau", "ctrl+shift+w", lambda: self.on_current(self.close_pane)),
-            ("Arrêter la session d'arrière-plan", "", self.stop_current),
-            ("Copier", "ctrl+shift+c", lambda: self.on_current(Pane.copy)),
-            ("Coller", "ctrl+shift+v", lambda: self.on_current(lambda p: p.term.paste_clipboard())),
-            ("Chercher dans le terminal", "ctrl+shift+f", lambda: self.on_current(Pane.open_search)),
-            ("Terminal précédent", "ctrl+page_up", lambda: self.step(-1)),
-            ("Terminal suivant", "ctrl+page_down", lambda: self.step(1)),
-            ("Agrandir le texte", "ctrl+plus", lambda: self.zoom(0.1)),
-            ("Réduire le texte", "ctrl+minus", lambda: self.zoom(-0.1)),
-            ("Plein écran", "f11", self.toggle_fullscreen),
-            ("Réglages", "ctrl+shift+s", lambda: self.settings()),
-            ("Raccourcis", "f1", lambda: dialogs.shortcuts(self, self.commands)),
-        ]
+        # {groupe: [(libellé, touches, action)]}. Source unique du clavier, de la palette et de la fiche des raccourcis.
+        self.groups = {
+            "Sessions": [
+                ("Rechercher ou lancer", "ctrl+shift+p", self.palette),
+                ("Nouvelle session", "ctrl+shift+n", self.new_session),
+                ("Nouveau shell", "ctrl+shift+t", self.new_shell),
+                ("Session suivante à traiter", "ctrl+shift+j", self.next_session),
+                ("Arrêter la session d'arrière-plan", "", self.stop_current),
+            ],
+            "Pages": [
+                ("À traiter", "ctrl+shift+a", lambda: self.show_page("queue")),
+                ("Accueil", "ctrl+shift+h", lambda: self.show_page("home")),
+                ("Worktrees", "ctrl+shift+g", lambda: self.show_page("worktrees")),
+                ("Extensions", "ctrl+shift+x", lambda: self.show_page("extensions")),
+                ("Terminaux", "ctrl+shift+l", lambda: self.show_page("terminals")),
+                ("Réglages", "ctrl+shift+s", lambda: self.settings()),
+                ("Raccourcis", "f1", lambda: dialogs.shortcuts(self, self.groups)),
+            ],
+            "Terminal": [
+                ("Terminal précédent", "ctrl+page_up", lambda: self.step(-1)),
+                ("Terminal suivant", "ctrl+page_down", lambda: self.step(1)),
+                ("Diviser à droite", "ctrl+shift+d", lambda: self.split(False)),
+                ("Diviser en bas", "ctrl+shift+e", lambda: self.split(True)),
+                ("Fermer le panneau", "ctrl+shift+w", lambda: self.on_current(self.close_pane)),
+                ("Copier", "ctrl+shift+c", lambda: self.on_current(Pane.copy)),
+                ("Coller", "ctrl+shift+v", lambda: self.on_current(lambda p: p.term.paste_clipboard())),
+                ("Chercher dans le terminal", "ctrl+shift+f", lambda: self.on_current(Pane.open_search)),
+            ],
+            "Affichage": [
+                ("Agrandir le texte", "ctrl+plus", lambda: self.zoom(0.1)),
+                ("Réduire le texte", "ctrl+minus", lambda: self.zoom(-0.1)),
+                ("Plein écran", "f11", self.toggle_fullscreen),
+                ("Afficher ou masquer la liste des sessions", "ctrl+shift+b", self.toggle_side),
+            ],
+        }
+        self.commands = [c for g in self.groups.values() for c in g]
         self.keymap = {k: f for _, k, f in self.commands if k}
         self.css = Gtk.CssProvider()
         self.gtk_theme = Gtk.Settings.get_default().get_property("gtk-theme-name") or ""
@@ -180,7 +190,7 @@ class Window(Gtk.ApplicationWindow):
                 pages.pack_start(b, False, False, 0)
         for text, command, ic, cb in (
                 ("Réglages", "Réglages", "settings", lambda: self.settings()),
-                ("Aide", "Raccourcis", "help", lambda: dialogs.shortcuts(self, self.commands))):
+                ("Aide", "Raccourcis", "help", lambda: dialogs.shortcuts(self, self.groups))):
             b = Gtk.Button()
             b.add(box(False, 8, Glyph(ic), label(tr(text))))
             b.set_tooltip_text(self.tip(command))
@@ -197,17 +207,22 @@ class Window(Gtk.ApplicationWindow):
         self.side_box.set_size_request(270, -1)
         body = Gtk.Paned()
         body.pack1(self.side_box, False, False)
-        body.pack2(self.stack, True, False)
+        self.toast_text = label("", wrap=True)
+        self.toast_text.set_max_width_chars(60)
+        self.toast = add_classes(spread(self.toast_text, button(tr("Fermer"), self.hide_toast)), "toast")
+        self.toast.set_halign(Gtk.Align.END)
+        self.toast.set_valign(Gtk.Align.START)  # en haut : la saisie de Claude est en bas du terminal
+        over = Gtk.Overlay()
+        over.add(self.stack)
+        over.add_overlay(self.toast)
+        body.pack2(over, True, False)
 
         self.bar_sign, self.bar_text, self.bar_sig = Gtk.Box(), label("", "dim"), None
         self.head = add_classes(Gtk.Label(), "dim")
         bar = add_classes(spread(box(False, 8, self.bar_sign, self.bar_text), self.head, spacing=16), "status")
 
-        self.toast_text = label("", wrap=True)
-        self.toast = add_classes(spread(self.toast_text, button(tr("Fermer"), self.hide_toast)), "toast")
         root = box()
         root.pack_start(body, True, True, 0)
-        root.pack_start(self.toast, False, False, 0)
         root.pack_start(bar, False, False, 0)
         self.add(root)
         self.show_all()
@@ -233,7 +248,7 @@ class Window(Gtk.ApplicationWindow):
         (self.unfullscreen if full else self.fullscreen)()
 
     def say(self, text, error=False):
-        """Message en bas de la fenêtre. Un succès part seul, une erreur attend."""
+        """Message par-dessus la page, sans la redimensionner. Un succès part seul, une erreur attend."""
         if self.toast.get_visible() and not self.toast_timer:  # une erreur encore ouverte n'est pas remplacée
             text, error = f"{self.toast_text.get_text()}\n{text}", True
         self.stop_toast_timer()
@@ -280,7 +295,7 @@ class Window(Gtk.ApplicationWindow):
 
     # ── Accueil ──────────────────────────────────────────────────────────────
     def build_home(self):
-        self.cards = {}
+        self.cards, self.days = {}, Days()
         cards = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, column_spacing=8, row_spacing=8,
                             min_children_per_line=2, max_children_per_line=2)
         cards.connect("size-allocate", self.fit_cards)
@@ -289,7 +304,8 @@ class Window(Gtk.ApplicationWindow):
             big, bar, sub = label("—", "big"), Gtk.LevelBar(min_value=0, max_value=100), label("", "dim", wrap=True)
             for o in ("low", "high", "full"):
                 bar.remove_offset_value(o)
-            cards.add(add_classes(box(True, 8, label(title, "dim"), big, bar, sub), "card"))
+            body = box(True, 8, label(title, "dim"), big, bar, sub)
+            cards.add(add_classes(spread(body, self.days, spacing=16) if key == "week" else body, "card"))
             self.cards[key] = (big, bar, sub)
         for c in cards.get_children():
             c.set_can_focus(False)
@@ -311,7 +327,7 @@ class Window(Gtk.ApplicationWindow):
     @staticmethod
     def fit_cards(cards, alloc):
         """Quatre cartes sur une ligne, ou deux sur deux lignes. Jamais trois et une."""
-        n = 4 if alloc.width >= 900 else 2
+        n = 4 if alloc.width >= 1100 else 2
         if cards.get_max_children_per_line() != n:
             GLib.idle_add(lambda: (cards.set_max_children_per_line(n), cards.set_min_children_per_line(n)) and False)
 
@@ -546,7 +562,8 @@ class Window(Gtk.ApplicationWindow):
         self.wt_count = label("", "dim")
         self.wt_sizes = button(tr("Tailles"), self.compute_sizes, tip=tr("Calculer la taille de chaque worktree"))
         self.wt_all = button(tr("Tout sélectionner"), self.select_all)
-        self.wt_remove = button(tr("Supprimer"), lambda: self.delete_worktrees(self.selected()), tip=tr("Supprimer la sélection"))
+        self.wt_remove = button(tr("Supprimer"), lambda: self.delete_worktrees(self.selected()), "delete",
+                                tip=tr("Supprimer la sélection"))
         self.wt_bar = spread(self.wt_count, self.wt_sizes, self.wt_all, self.wt_remove)
         right = box(True, 12, spread(self.wt_title, self.only_free, button(tr("Actualiser"), self.reload_worktrees)), self.wt_bar)
         right.pack_start(scrolled(self.wts), True, True, 0)
@@ -904,7 +921,7 @@ class Window(Gtk.ApplicationWindow):
             self.launch(v)
 
     def launch_template(self, t):
-        """Lance un modèle directement, ou ouvre le dialogue si son dossier manque."""
+        """Lance un préréglage directement, ou ouvre le dialogue si son dossier manque."""
         cwd = t.get("cwd") or self.cwd()
         if not os.path.isdir(cwd) or (t.get("worktree") and not core.in_repo(cwd)):
             return self.new_session(template=t["title"])
@@ -1029,14 +1046,22 @@ class Window(Gtk.ApplicationWindow):
         u = self.usage["sessions"].get(s["sessionId"], {})
         return u if s["pane"] or s.get("jobId") else {k: v for k, v in u.items() if k != "context_pct"}
 
+    def context_of(self, s):
+        i, pct = self.infos.get(s["sessionId"], {}), self.usage_of(s).get("context_pct")
+        ctx = percent(pct) if pct is not None else f"{i['context'] // 1000}k" if i.get("context") else ""
+        return ctx and f"ctx {ctx}"
+
     def meta(self, s):
-        """Deuxième ligne d'une session : statut, modèle, contexte, effort."""
-        i, u = self.infos.get(s["sessionId"], {}), self.usage_of(s)
-        ctx = f"{i['context'] // 1000}k" if i.get("context") else ""
-        if u.get("context_pct") is not None:
-            ctx = percent(u["context_pct"])
-        return " · ".join(filter(None, [theme.word(s["state"]), core.short_model(i.get("model")), ctx and f"ctx {ctx}",
+        """Détail d'une session : statut, modèle, contexte, effort."""
+        i = self.infos.get(s["sessionId"], {})
+        return " · ".join(filter(None, [theme.word(s["state"]), core.short_model(i.get("model")), self.context_of(s),
                                         i.get("effort")]))
+
+    @staticmethod
+    def where(s):
+        """Dossier, après le statut s'il ne se déduit pas du titre du groupe."""
+        word = theme.word(s["state"]) if s["state"] in ("unread", "shell") else ""
+        return " · ".join(filter(None, [word, basename(s.get("cwd") or "")]))
 
     def cost_of(self, s):
         u = self.usage["sessions"].get(s["sessionId"], {})
@@ -1060,17 +1085,21 @@ class Window(Gtk.ApplicationWindow):
         return next((c for c in ("failed", "pending", "passed") if c in ci), ""), \
             "\n".join(lines + ([tr("{n} PR mergée(s) ou fermée(s)", n=closed)] if closed else []))
 
-    def refresh_side(self):
-        if self.usage is None:  # premier relevé en cours
-            return
+    def grouped(self):
+        """{groupe: sessions}, dans l'ordre de la liste : la plus pressée d'abord."""
         groups = {g: [] for g, _ in theme.GROUPS}
         for s in self.live:
             groups[theme.group(s["state"])].append(s)
         for g in groups.values():
             g.sort(key=lambda s: (s["state"] != "waiting", s.get("statusUpdatedAt") or 0))  # même ordre que la file
-        shown = {g: [(s, self.name_of(s), self.meta(s), short_age((s.get("statusUpdatedAt") or 0) / 1000), self.over_limit(s),
-                      self.pr_badge(s), self.cost_of(s))
-                     for s in ss] for g, ss in groups.items() if ss}
+        return groups
+
+    def refresh_side(self):
+        if self.usage is None:  # premier relevé en cours
+            return
+        shown = {g: [(s, self.name_of(s), self.meta(s), self.where(s), self.context_of(s),
+                      short_age((s.get("statusUpdatedAt") or 0) / 1000), self.over_limit(s), self.pr_badge(s), self.cost_of(s))
+                     for s in ss] for g, ss in self.grouped().items() if ss}
         held = [s["pane"] for s in self.live]
         others = [(p, p.name(), p.state()) for p in self.panes if p not in held]  # shells, sessions qui démarrent ou terminées
         sig = repr([{g: [(s["sessionId"], s["state"], id(s["pane"]), *x) for s, *x in v] for g, v in shown.items()},
@@ -1081,21 +1110,18 @@ class Window(Gtk.ApplicationWindow):
         rows = []
         for g, items in shown.items():
             rows.append(row(label(f"{tr(g)} ({len(items)})"), "head"))
-            for s, name, meta, age, over, badge, cost in items:
+            for s, name, meta, where, ctx, age, over, badge, cost in items:
                 signs = [icon("dialog-warning-symbolic", "danger")] if over else []
                 signs += [icon(*theme.CI[badge[0]][:2])] if badge[0] else []
-                top = spread(label(name), *signs, label(age, "dim"), spacing=6)
+                top = spread(label(name), *signs, self.age(age, s["pane"]), spacing=6)
                 place = "" if s["pane"] else tr("Arrière-plan") if s.get("jobId") else tr("Autre terminal")
                 r = row(box(False, 8, Emblem(s["state"])), sid=s["sessionId"], pane=s["pane"],
                         action=lambda s=s: self.open_session(s))
-                r.get_child().pack_start(box(True, 2, top, spread(label(meta, "dim"), label(cost, "dim"))), True, True, 0)
+                low = spread(label(where, "dim"), label(ctx, "dim"), label(cost, "dim"))
+                r.get_child().pack_start(box(True, 2, top, low), True, True, 0)
                 if s.get("jobId") and s.get("kind") != "interactive":
                     r.get_child().pack_start(button("", lambda s=s: self.stop_session(s), "flat", tip=tr("Arrêter cette session"),
                                                     icon_name="media-playback-stop-symbolic"), False, False, 0)
-                if s["pane"]:
-                    r.get_child().pack_start(self.close_button(s["pane"]), False, False, 0)
-                elif not s.get("jobId"):
-                    r.get_child().set_margin_end(30)  # place du bouton Fermer, pour aligner les âges
                 r.set_tooltip_text("\n".join(filter(None, [name, meta, tilde(s.get("cwd") or ""), place,
                                                            *map(tr, over), badge[1]])))
                 rows.append(r)
@@ -1108,12 +1134,24 @@ class Window(Gtk.ApplicationWindow):
                 sign = Emblem(state) if state else icon("utilities-terminal-symbolic", "mfg")
                 r = row(box(False, 8, sign), sid=p.sid or f"pane-{id(p)}", pane=p, action=lambda p=p: self.focus(p))
                 r.get_child().pack_start(label(name), True, True, 0)
-                r.get_child().pack_start(self.close_button(p), False, False, 0)
+                r.get_child().pack_start(self.age("", p), False, False, 0)
                 r.set_tooltip_text(name)
                 rows.append(r)
         self.side.refill(rows)
         self.select_side()
         self.side.empty(tr("Aucune session en cours."), tr("Nouvelle session"), self.new_session)
+
+    def age(self, text, pane):
+        """Âge d'une ligne. Le bouton Fermer le recouvre au survol : sa place n'est pas prise au titre."""
+        o, lb = Gtk.Overlay(valign=Gtk.Align.CENTER), label(text, "dim")
+        lb.set_size_request(20, -1)
+        lb.set_xalign(1)
+        o.add(lb)
+        if pane:
+            b = self.close_button(pane)
+            b.set_halign(Gtk.Align.FILL)
+            o.add_overlay(b)
+        return o
 
     def close_button(self, pane):
         keeps = pane.attached and not pane.exited
@@ -1183,6 +1221,7 @@ class Window(Gtk.ApplicationWindow):
                                   ("week", week, budget * 7, tr("Moyenne {cost} par jour.", cost=usd(week / 7)))):
             pct = 100 * v / limit if limit else 0
             card(k, usd(v), pct, tr("{p} % de {cost}.", p=f"{pct:.0f}", cost=usd(limit)) if limit else note)
+        self.days.show(list(u["days"].items()), budget)
         head.append(usd(day))
         self.head.set_text("   ".join(head))
         self.head.set_tooltip_text(tr("Limites du forfait et coût estimé du jour"))
@@ -1244,9 +1283,10 @@ class Window(Gtk.ApplicationWindow):
         return True
 
     def palette(self):
-        items = dialogs.session_items(self.live, self.name_of, self.open_session)
+        ranked = [s for g in self.grouped().values() for s in g]
+        items = dialogs.session_items(ranked, self.name_of, self.open_session)
         items += [(tr(t), "", "", k, f) for t, k, f in self.commands if f != self.palette]
-        items += [(t["title"], tr("Modèle de session"), "", "", lambda t=t: self.launch_template(t))
+        items += [(t["title"], tr("Préréglage"), "", "", lambda t=t: self.launch_template(t))
                   for t in self.cfg["templates"]]
         items += [(basename(w["path"]), f"Worktree · {w['branch'] or tr('HEAD détachée')}", "", "",
                    lambda p=w["path"]: self.new_session(p)) for ws in self.wt_known.values() for w in ws if not w["main"]]

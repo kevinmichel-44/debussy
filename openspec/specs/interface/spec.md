@@ -8,7 +8,8 @@ Let the user see what needs attention and reach every action, by mouse or by key
 
 ### Requirement: Show status without relying on colour
 
-Every session status SHALL have a shape and a word as well as a colour, in the list and in the status bar.
+Every session status SHALL have a shape and a word as well as a colour, in the list and in the status bar. In the list, the word
+is the title of the group, or a word on the row when the group holds two statuses.
 
 #### Scenario: Greyscale display
 
@@ -61,6 +62,16 @@ SHALL have a button that closes it, with the same question as the shortcut.
 
 - **WHEN** the user closes a row that is not the terminal on screen
 - **THEN** the terminal on screen stays and keeps the focus
+
+### Requirement: Tell sessions apart in the list
+
+A row SHALL show the title, the age, the folder, the context and the cost of the session. The close button SHALL take no width
+from the title. The palette SHALL list the sessions in the order of the list.
+
+#### Scenario: Two sessions with a similar title
+
+- **WHEN** two sessions have titles that start with the same words
+- **THEN** the folder on each row tells them apart
 
 ### Requirement: Separate pages from terminals
 
@@ -133,7 +144,8 @@ error message SHALL state the cause and offer a retry.
 
 ### Requirement: Confirm results
 
-The app SHALL confirm a completed removal, and SHALL keep an error visible until the user closes it.
+The app SHALL confirm a completed removal, and SHALL keep an error visible until the user closes it. A message SHALL NOT resize
+the terminal. A button that deletes or stops something SHALL NOT look like a button that starts something.
 
 #### Scenario: Worktree removed
 
@@ -152,7 +164,7 @@ Limits, reset times and costs SHALL never be cut.
 
 ### Requirement: Keep settings apart from data
 
-Budgets, thresholds and folders SHALL be edited in a settings dialog. A scroll over a number field SHALL NOT change it
+Appearance, alerts and session options SHALL be edited in a settings dialog, one section for each. A scroll over a number field SHALL NOT change it
 unless the field has the focus.
 
 #### Scenario: Scroll on the home page
