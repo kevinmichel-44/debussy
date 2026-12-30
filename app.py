@@ -18,7 +18,7 @@ import search  # noqa: E402
 import theme  # noqa: E402
 from emblem import Emblem  # noqa: E402
 from terminal import SHELL, Pane  # noqa: E402
-from widgets import (List, add_classes, ago, background, basename, box, button, duration, icon, label, level,  # noqa: E402
+from widgets import (List, add_classes, ago, background, basename, box, button, clock, duration, icon, label, level,  # noqa: E402
                      row, scrolled, set_class, short_age, size, spread, status_icon, tilde, usd)
 
 APP_ID = "io.github.cc_home"
@@ -28,6 +28,8 @@ PAGES = (("queue", "À traiter", "view-list-bullet-symbolic"), ("home", "Accueil
 
 
 class Window(Gtk.ApplicationWindow):
+    MAX_JOBS = 6  # jobs détaillés par PR
+
     def __init__(self, app):
         super().__init__(application=app, title="cc-home", default_width=1400, default_height=880)
         self.cfg = core.load_config()
@@ -77,6 +79,7 @@ class Window(Gtk.ApplicationWindow):
             self.say(f"Réglages illisibles, valeurs par défaut utilisées. {core.CONFIG} : {core.config_error()}", error=True)
         GLib.timeout_add_seconds(2, lambda: self.refresh() or True)
         GLib.timeout_add_seconds(60, lambda: self.load_recent() or True)
+        GLib.timeout_add_seconds(1, self.tick_clocks)
 
     def keys(self, command):
         return dialogs.keys_label(next(k for t, k, _ in self.commands if t == command))
@@ -345,7 +348,7 @@ class Window(Gtk.ApplicationWindow):
     def build_queue(self):
         self.queue, self.queue_sig = List(), None
         self.queue.state("Chargement des sessions…")
-        self.pr_list, self.pr_sig = List(), None
+        self.pr_list, self.pr_sig, self.clocks = List(), None, []
         self.pr_list.state("Aucune PR ouverte dans les sessions en cours.")
         self.pr_note = label("", "dim", wrap=True)
         lists = box(True, 16, label("À traiter", "h1"), self.queue,
@@ -411,28 +414,59 @@ class Window(Gtk.ApplicationWindow):
                 if prs.is_open(pr) or not pr["state"]:
                     shown.setdefault(pr["url"], (pr, []))[1].append(self.name_of(s))
         note = "Lecture de GitHub désactivée dans les réglages : liens seulement." if not self.cfg["github"] else \
-            f"GitHub ne répond pas : {t.error}. État relevé {ago(t.at) if t.at else 'jamais'}." if t.error else ""
+            f"GitHub ne répond pas : {t.error}. État relevé {ago(t.at) if t.at else 'jamais'}." if t.error else \
+            f"En direct : relevé toutes les {prs.LIVE_DELAY} secondes." if any(pr["live"] for pr, _ in shown.values()) else ""
         self.pr_note.set_text(note)
         self.pr_note.set_visible(bool(note))
         sig = repr(shown)
         if sig == self.pr_sig:
             return
-        self.pr_sig = sig
-        self.pr_list.refill(self.pr_row(pr, names) for pr, names in shown.values())
+        self.pr_sig, self.clocks = sig, []
+        order = sorted(shown.values(), key=lambda x: (x[0]["ci"] != "failed", not x[0]["live"]))  # échecs, puis en cours
+        self.pr_list.refill(self.pr_row(pr, names) for pr, names in order)
         self.pr_list.empty("Aucune PR ouverte dans les sessions en cours.")
+        self.tick_clocks()
+
+    def tick_clocks(self):
+        """Durée des jobs en cours, sans reconstruire la liste."""
+        if self.stack.get_visible_child_name() == "queue":
+            for lb, start in self.clocks:
+                lb.set_text(clock(time.time() - start))
+        return True
 
     def pr_row(self, pr, names):
         ic, color, word = theme.CI.get(pr["ci"], ("radio-symbolic", "mfg", "Pas de CI" if pr["state"] else ""))
         threads = f"{pr['threads']} fil(s) de review ouvert(s)" if pr["threads"] else ""
-        if pr["failing"]:
-            word += f" : {', '.join(pr['failing'][:3])}"
-        text = box(True, 2, label(f"{pr['repo']} #{pr['number']}  {pr['title']}"), label(" · ".join(filter(None, [
-            theme.PR_STATES.get(pr["state"], ""), word, threads, ", ".join(names)])), "dim"))
+        count = f"{pr['done']}/{pr['total']} jobs" if pr["total"] else ""
+        meta = " · ".join(filter(None, [theme.PR_STATES.get(pr["state"], ""), word, threads, ", ".join(names)]))
+        title = label(f"{pr['repo']} #{pr['number']}  {pr['title']}")
+        text = box(True, 4, spread(title, label(count, "dim")), label(meta, "dim"))
+        if pr["live"]:
+            bar = Gtk.LevelBar(min_value=0, max_value=pr["total"], value=pr["done"])
+            for o in ("low", "high", "full"):
+                bar.remove_offset_value(o)
+            text.pack_start(set_class(bar, "danger" if pr["failing"] else "", "danger"), False, False, 0)
+        for job in pr["jobs"][:self.MAX_JOBS]:
+            text.pack_start(self.job_line(job), False, False, 0)
+        if len(pr["jobs"]) > self.MAX_JOBS:
+            text.pack_start(label(f"et {len(pr['jobs']) - self.MAX_JOBS} autre(s) job(s)", "dim"), False, False, 0)
         r = row(box(False, 12, icon(ic, color)), sid=pr["url"],
                 action=lambda: Gtk.show_uri_on_window(self, pr["url"], Gdk.CURRENT_TIME))
         r.get_child().pack_start(text, True, True, 0)
         r.set_tooltip_text(f"Ouvrir {pr['url']}")
         return r
+
+    def job_line(self, job):
+        """Un job échoué ou en cours. Un clic ouvre son journal."""
+        ic, color, word = theme.CI["failed" if job["failed"] else "pending"]
+        side = label("Échec" if job["failed"] else "", "danger" if job["failed"] else "dim")
+        if job["start"] and not job["failed"]:
+            self.clocks.append((side, job["start"]))
+        b = Gtk.Button(sensitive=job["url"].startswith("https://"))
+        b.add(spread(box(False, 8, icon(ic, color), label(job["name"])), side))
+        b.set_tooltip_text(f"{word} : ouvrir le journal de {job['name']}")
+        b.connect("clicked", lambda *_: Gtk.show_uri_on_window(self, job["url"], Gdk.CURRENT_TIME))
+        return add_classes(b, "flat", "job")
 
     # ── Worktrees ────────────────────────────────────────────────────────────
     def build_worktrees(self):
@@ -941,7 +975,8 @@ class Window(Gtk.ApplicationWindow):
         found = [p for p in self.prs_of(s) if p["state"]]
         ci = {p["ci"] for p in found if prs.is_open(p)}
         lines = [f"PR {p['repo']} #{p['number']} : " + ", ".join(filter(None, [
-            theme.PR_STATES[p["state"]].lower(), theme.CI.get(p["ci"], ("", "", ""))[2], *p["failing"][:3]]))
+            theme.PR_STATES[p["state"]].lower(), theme.CI.get(p["ci"], ("", "", ""))[2],
+            f"{p['done']}/{p['total']} jobs" if p["live"] else "", *p["failing"][:3]]))
             for p in found if prs.is_open(p)]
         closed = len(found) - len(lines)
         return next((c for c in ("failed", "pending", "passed") if c in ci), ""), \

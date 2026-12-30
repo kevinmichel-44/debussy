@@ -17,7 +17,7 @@ Python système + GTK 3 + VTE (le moteur de gnome-terminal). Pas d'Electron, pas
 - **Alt+1 à 9** ouvre la ligne de ce rang dans la liste de gauche. **Ctrl+Maj+B** masque la barre latérale.
 - **Réglages** propose neuf palettes pour le terminal : Padam, iTerm, Dracula, Nord, Solarized…
 - **F1** affiche tous les raccourcis. **Ctrl+Maj+J** ouvre la prochaine session à traiter.
-- **À traiter** liste les sessions qui attendent une réponse et l'état de tes PR.
+- **À traiter** liste les sessions qui attendent une réponse et suit la CI de leurs PR en direct : avancement, jobs en cours, échecs.
 - **Nouvelle session** accepte une story (`sc-123` ou URL) et des modèles enregistrés, avec des champs `{nom}`.
 - **Accueil** cherche dans les titres et dans le texte des conversations passées.
 - **Worktrees** supprime par lot ce qui est propre et mergé. Les branches sont conservées.

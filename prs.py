@@ -1,4 +1,5 @@
 """Pull requests liées aux sessions. Lecture seule, par la connexion gh de l'utilisateur."""
+import calendar
 import json
 import os
 import re
@@ -9,9 +10,14 @@ URL = re.compile(r"https://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)")
 FAILED = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"}
 FIELDS = """... on PullRequest { number title state isDraft url headRefOid repository { nameWithOwner }
  reviewThreads(first: 100) { nodes { isResolved } }
- commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { nodes { __typename
- ... on CheckRun { name status conclusion } ... on StatusContext { context state } } } } } } } }"""
-MIN_DELAY, MAX_DELAY = 60, 900
+ commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) {
+ checkRunCountsByState { state count } statusContextCountsByState { state count } nodes { __typename
+ ... on CheckRun { name status conclusion startedAt detailsUrl }
+ ... on StatusContext { context state targetUrl } } } } } } } }"""
+RUNNING, WAITING = {"IN_PROGRESS"}, {"QUEUED", "PENDING", "WAITING", "EXPECTED"}
+IGNORED = {"SKIPPED", "NEUTRAL"}
+LIVE_DELAY, MIN_DELAY, MAX_DELAY = 10, 60, 900  # secondes. Une demande coûte 1 point sur les 5000 par heure de GitHub.
+NO_CI = {"done": 0, "total": 0, "live": False, "jobs": []}
 
 _seen = {}  # transcript : (octets lus, {url: rang})
 
@@ -54,6 +60,27 @@ def graphql(query):
     return data
 
 
+def timestamp(iso):
+    return calendar.timegm(time.strptime(iso, "%Y-%m-%dT%H:%M:%SZ")) if iso else 0
+
+
+def progress(contexts):
+    """Avancement de la CI : jobs finis, total sans les jobs sautés, et le détail des jobs échoués ou en cours."""
+    count = {}
+    for c in (contexts.get("checkRunCountsByState") or []) + (contexts.get("statusContextCountsByState") or []):
+        count[c["state"]] = count.get(c["state"], 0) + c["count"]
+    total = sum(n for s, n in count.items() if s not in IGNORED)
+    left = sum(count.get(s, 0) for s in RUNNING | WAITING)
+    jobs = []
+    for c in contexts.get("nodes", []):
+        failed = (c.get("conclusion") or c.get("state")) in FAILED
+        if failed or c.get("status") in RUNNING:
+            jobs.append({"name": c.get("name") or c.get("context"), "url": c.get("detailsUrl") or c.get("targetUrl") or "",
+                         "failed": failed, "start": timestamp(c.get("startedAt"))})
+    return {"done": total - left, "total": total, "live": bool(count.get("IN_PROGRESS") or count.get("QUEUED")),
+            "jobs": sorted(jobs, key=lambda j: (not j["failed"], j["start"]))}
+
+
 def parse(node):
     commits = node["commits"]["nodes"]
     roll = commits[0]["commit"]["statusCheckRollup"] if commits else None
@@ -63,6 +90,7 @@ def parse(node):
     state = "draft" if node["state"] == "OPEN" and node["isDraft"] else node["state"].lower()
     return {"url": node["url"], "number": node["number"], "title": node["title"], "repo": node["repository"]["nameWithOwner"],
             "state": state, "head": node["headRefOid"], "ci": ci, "failing": failing,
+            **progress((roll or {}).get("contexts", {})),
             "threads": sum(not t["isResolved"] for t in node["reviewThreads"]["nodes"])}
 
 
@@ -102,10 +130,11 @@ class Tracker:
     def __init__(self, get=fetch):
         self.get, self.data, self.missing = get, {}, {}
         self.at, self.next, self.delay, self.error = 0, 0, MIN_DELAY, ""
+        self.watched = []
 
     def due(self, urls, now=None):
         """PR à demander maintenant. Une PR fermée n'est demandée qu'une fois, une PR inaccessible toutes les 15 minutes."""
-        now = now or time.time()
+        now, self.watched = now or time.time(), urls
         new = [u for u in urls if u not in self.data and now >= self.missing.get(u, 0)]
         if self.error or not new:
             return [] if now < self.next else new + [u for u in urls if u in self.data and is_open(self.data[u])]
@@ -127,12 +156,17 @@ class Tracker:
                 ended.append(pr)
         self.missing = {**self.missing, **{u: now + MAX_DELAY for u in set(urls) - set(fresh)}}
         self.data.update(fresh)
-        self.error, self.delay, self.at, self.next = "", MIN_DELAY, now, now + MIN_DELAY
+        self.error, self.delay, self.at, self.next = "", MIN_DELAY, now, now + (LIVE_DELAY if self.live() else MIN_DELAY)
         return ended
+
+    def live(self):
+        """Une CI tourne-t-elle dans une PR ouverte des sessions en cours ?"""
+        return any(is_open(p) and p.get("live") for p in map(self.data.get, self.watched) if p)
 
     def view(self, urls, links_only=False):
         """PR connues, ouvertes d'abord. Les autres gardent leur lien."""
         data = {} if links_only else self.data
         found = [data.get(u) or {"url": u, "number": int(u.rsplit("/", 1)[1]), "title": "", "state": "", "ci": "",
-                                      "repo": "/".join(URL.fullmatch(u).group(1, 2)), "failing": [], "threads": 0} for u in urls]
+                                      "repo": "/".join(URL.fullmatch(u).group(1, 2)), "failing": [], "threads": 0, **NO_CI}
+                 for u in urls]
         return sorted(found, key=lambda p: {"open": 0, "draft": 0, "": 1}.get(p["state"], 2))
