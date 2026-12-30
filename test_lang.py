@@ -57,6 +57,19 @@ class Lang(unittest.TestCase):
             lang.use(name)
             self.assertEqual([lang.tr("{n} session(s) en cours", n=n) for n in range(3)], wanted)
 
+    def test_every_call_gives_its_fields(self):
+        """« {text} » portait le nom du paramètre de tr : la palette ne s'ouvrait plus."""
+        for name in MODULES:
+            with open(os.path.join(DIR, name)) as f:
+                tree = ast.parse(f.read())
+            for n in ast.walk(tree):
+                if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "tr" and n.keywords:
+                    given = {k.arg: 2 for k in n.keywords}
+                    for t in (t for t in ast.walk(n.args[0]) if isinstance(t, ast.Constant) and t.value in lang.EN):
+                        with self.subTest(module=name, line=n.lineno):
+                            self.assertLessEqual(set(re.findall(r"\{(\w+)\}", t.value)), set(given))
+                            lang.tr(t.value, **given)
+
     def test_a_value_is_never_rewritten(self):
         self.assertEqual(lang.tr("{name} : {n} worktree(s)", name="a(s) {n}", n=1), "a(s) {n} : 1 worktree")
 

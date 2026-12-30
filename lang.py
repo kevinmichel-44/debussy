@@ -17,7 +17,7 @@ def use(name):
     current = name if name in ("fr", "en") else system()
 
 
-def tr(text, **values):
+def tr(text, /, **values):
     """text dans la langue choisie, avec ses {valeurs}. Le nombre n accorde les « (s) »."""
     if current == "en":
         text = EN.get(text, text)
