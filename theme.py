@@ -4,7 +4,7 @@ T = {
     "bg": "#0b0f2a", "subtle": "#080b22", "card": "#12173a", "muted": "#171d44", "soft": "#17265a",
     "fg": "#eceef7", "mfg": "#a4aac8", "white": "#ffffff", "ink": "#1d1a3f",
     "border": "#252b52",  # séparateurs décoratifs seulement
-    "primary": "#156ffb",  # fonds et onglet courant, jamais du texte
+    "primary": "#156ffb",  # fonds, jamais du texte
     "select": "#0c5bd8",  # fond d'un texte sélectionné
     "ring": "#40c5ee", "link": "#90e5ff", "ok": "#3cd37c", "warn": "#fcbc06", "danger": "#ff8fa9",
 }
@@ -118,6 +118,8 @@ row.head { margin-top: 8px; padding-bottom: 2px; }
 row:hover { background: %(muted)s; }
 row.head:hover, row.plain:hover { background: transparent; }
 row:selected { background: %(soft)s; color: %(fg)s; }
+row button.close { opacity: 0; padding: 2px; margin: 0; min-width: 16px; }
+row:hover button.close, row:selected button.close, row button.close:focus { opacity: 1; }
 .dim { color: %(mfg)s; font-size: 0.88em; }
 .head label { color: %(mfg)s; font-size: 0.82em; font-weight: 700; }
 .h1 { font-family: Epilogue, sans-serif; font-size: 1.4em; font-weight: 700; }
@@ -144,14 +146,6 @@ spinbutton button { border: none; border-radius: 0; }
 check { background: %(card)s; border: 1px solid %(mfg)s; box-shadow: none; color: %(white)s; }
 check:checked { background: %(select)s; border-color: %(link)s; }
 notebook, notebook stack { background: %(bg)s; }
-notebook header { background: %(subtle)s; border-color: %(border)s; padding: 0; }
-notebook header tabs { margin: 0; }
-notebook tab { background: transparent; color: %(mfg)s; padding: 2px 8px; margin: 0; min-height: 0; border: none;
-  border-right: 1px solid %(border)s; border-radius: 0; }
-notebook tab:hover { background: %(muted)s; }
-notebook tab:checked { background: %(bg)s; color: %(fg)s; box-shadow: inset 0 2px %(primary)s; }
-notebook tab button { opacity: 0; padding: 0 4px; }
-notebook tab:hover button, notebook tab button:focus { opacity: 1; }
 paned > separator { background: %(border)s; background-image: none; min-width: 1px; min-height: 1px; padding: 0; margin: 0; }
 .split .term { opacity: 0.6; } .split .term.active { opacity: 1; }
 scrollbar, scrollbar trough { background: transparent; border: none; }

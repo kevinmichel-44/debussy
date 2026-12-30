@@ -10,6 +10,7 @@
 - [x] 2.3 Home page and settings dialog
 
 - [x] 2.4 macOS window: sidebar, full-width tabs, dimmed panes, status bar
+- [x] 2.5 One list in place of the tabs: synced selection, shells, ended sessions, close button
 
 ## 3. Keyboard and feedback
 
