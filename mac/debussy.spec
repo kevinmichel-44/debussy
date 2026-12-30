@@ -5,7 +5,8 @@ root = os.path.dirname(SPECPATH)
 version = os.environ.get("VERSION", "0.0.0")
 a = Analysis(
     [f"{root}/main.py"], pathex=[root], hookspath=[SPECPATH], datas=[
-        (f"{root}/icons/logo.png", "icons"), (f"{root}/icons/LICENSE-lucide.txt", "icons")],
+        (f"{root}/icons/logo.png", "icons"), (f"{root}/icons/LICENSE-lucide.txt", "icons"),
+        (f"{root}/LICENSE", ".")],
     hooksconfig={"gi": {"icons": ["Adwaita", "hicolor"], "themes": ["Default", "Mac"], "languages": ["fr"],
                         "module-versions": {"Gtk": "3.0", "Gdk": "3.0", "Vte": "2.91"}}},
     excludes=["tkinter"])
