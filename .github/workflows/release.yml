@@ -1,5 +1,5 @@
 name: release
-# Un tag v1.2.3 construit le .deb et le .dmg, puis publie la release. Lancé à la main : construit sans publier.
+# Un tag v1.2.3 construit et essaie le .dmg et le .deb, puis publie la release. Lancé à la main : construit sans publier.
 on:
   push:
     tags: ["v*"]
@@ -16,16 +16,47 @@ jobs:
       - name: Install GTK and VTE
         run: brew install --quiet gtk+3 vte3 pygobject3 adwaita-icon-theme
       - name: Test
-        run: |
-          PY=$(brew --prefix)/bin/python3
-          $PY --version
-          $PY -m unittest
+        run: $(brew --prefix)/bin/python3 -m unittest
       - name: Check the window
-        run: mkdir -p shots; $(brew --prefix)/bin/python3 mac/check.py shots/source.png
+        run: mkdir -p shots && $(brew --prefix)/bin/python3 mac/check.py shots/source.png
       - name: Build
-        run: ./mac/build.sh "${VERSION:-0.0.0}"
+        run: |
+          case "$GITHUB_REF_NAME" in v*) version=${GITHUB_REF_NAME#v} ;; *) version=0.0.0 ;; esac
+          ./mac/build.sh "$version"
       - name: Check the app
         run: ./mac/check-app.sh dist/*.dmg shots/app.png
       - uses: actions/upload-artifact@v7
         if: always()
         with: {name: shots, path: shots}
+      - uses: actions/upload-artifact@v7
+        with: {name: dmg, path: dist/*.dmg}
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and install
+        run: |
+          case "$GITHUB_REF_NAME" in v*) version=${GITHUB_REF_NAME#v} ;; *) version=0.0.0 ;; esac
+          ./package.sh "$version"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ./dist/*.deb
+      - name: Test
+        run: /usr/bin/python3 -m unittest
+      - uses: actions/upload-artifact@v7
+        with: {name: deb, path: dist/*.deb}
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [mac, linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: {path: dist, pattern: "d*", merge-multiple: true}
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "cc-home ${GITHUB_REF_NAME#v}" --notes-file .github/release.md --generate-notes

@@ -39,7 +39,10 @@ class Window(Gtk.ApplicationWindow):
     MAX_JOBS = 6  # jobs détaillés par PR
 
     def __init__(self, app):
-        super().__init__(application=app, title="cc-home", default_width=1400, default_height=880)
+        super().__init__(application=app, title="cc-home")
+        screen = Gdk.Display.get_default()
+        area = (screen.get_primary_monitor() or screen.get_monitor(0)).get_workarea()
+        self.set_default_size(min(1400, area.width), min(880, area.height))
         self.cfg = core.load_config()
         self.font = "Menlo 13"
         if not system.MAC:
@@ -1239,6 +1242,10 @@ def main():
         if system.MAC:  # ailleurs, les boutons de fenêtre sont ceux du bureau
             gtk.set_property("gtk-decoration-layout", "close,minimize,maximize:")
         a.win = Window(a)
+        if system.MAC:  # « Quitter » dans la barre de menus et le Dock
+            leave = Gio.SimpleAction.new("quit", None)
+            leave.connect("activate", lambda *_: a.win.close())
+            a.add_action(leave)
         a.win.present()
         system.clean()
     app.connect("activate", activate)

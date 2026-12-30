@@ -22,4 +22,10 @@ pid=$(pgrep -f "$bin" | head -1)
 echo "OK ouverte par le Finder, pid $pid"
 shell=$(pgrep -P "$pid" | head -1)
 echo "OK shell enfant $(ps -o command= -p "$shell")"
-ps eww -o command= -p "$shell" | tr ' ' '\n' | grep -E "^(PATH|LANG|GTK|GDK|GI_|XDG|DYLD|_PYI|TERM)" || true
+ps eww -o command= -p "$shell" | tr ' ' '\n' | grep -E "^(PATH|LANG|GTK|GDK|GI_|XDG|DYLD|_PYI|TERM)" > /tmp/env || true
+cat /tmp/env
+if grep -qE "^(GTK|GDK|GI_|XDG|DYLD|_PYI)" /tmp/env; then echo "KO chemins internes transmis au shell"; exit 1; fi
+osascript -e 'tell application "System Events" to keystroke "q" using command down'
+sleep 3
+if kill -0 "$pid" 2>/dev/null; then echo "KO Cmd+Q ne ferme pas l'application"; exit 1; fi
+echo "OK Cmd+Q ferme l'application"

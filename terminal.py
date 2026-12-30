@@ -69,7 +69,7 @@ class Pane(Gtk.Box):
             self.args = self.args[:self.args.index("--")]  # une relance ne renvoie pas le premier message
         self.launched = True
         if self.args is None:
-            argv = [SHELL]
+            argv = [SHELL, "-l"] if system.MAC else [SHELL]  # comme Terminal : le PATH vient de .zprofile
         else:
             opts = [] if self.attached or self.tool else ["--settings", core.statusline_settings()]
             argv = core.claude_argv(*opts, *self.args)
