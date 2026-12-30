@@ -41,8 +41,10 @@ class Window(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="cc-home")
         screen = Gdk.Display.get_default()
-        area = (screen.get_primary_monitor() or screen.get_monitor(0)).get_workarea()
+        area = self.area = (screen.get_primary_monitor() or screen.get_monitor(0)).get_workarea()
         self.set_default_size(min(1400, area.width), min(880, area.height))
+        if system.MAC:  # sinon la barre de titre passe sous la barre de menus
+            self.connect("map-event", lambda *_: GLib.idle_add(self.place) and False)
         self.cfg = core.load_config()
         self.font = "Menlo 13"
         if not system.MAC:
@@ -94,6 +96,18 @@ class Window(Gtk.ApplicationWindow):
         GLib.timeout_add_seconds(2, lambda: self.refresh() or True)
         GLib.timeout_add_seconds(60, lambda: self.load_recent() or True)
         GLib.timeout_add_seconds(1, self.tick_clocks)
+
+    def frame(self):
+        """Position à l'écran de la fenêtre visible, sans son ombre."""
+        _, x, y = self.get_window().get_origin()
+        head, foot = self.get_titlebar().get_allocation(), self.get_child().get_allocation()
+        return x + head.x, y + head.y, head.width, foot.y + foot.height - head.y
+
+    def place(self):
+        area, (x, y, w, h) = self.area, self.frame()
+        px, py = self.get_position()
+        self.move(px + area.x + max(0, area.width - w) // 2 - x, py + area.y + max(0, area.height - h) // 2 - y)
+        return False
 
     def keys(self, command):
         return dialogs.keys_label(next(k for t, k, _ in self.commands if t == command))

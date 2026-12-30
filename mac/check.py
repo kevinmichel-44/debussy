@@ -41,7 +41,10 @@ def script(w):
     cmd = Gdk.ModifierType.MOD2_MASK
     missing = [i for i in ICONS if not Gtk.IconTheme.get_default().has_icon(f"{i}-symbolic")]
     check(f"icônes {missing or ''}", not missing)
-    yield 500
+    yield 1000
+    (x, y, wide, high), a = w.frame(), w.area
+    check(f"fenêtre {x, y, wide, high} dans la zone libre {a.x, a.y, a.width, a.height}",
+          x >= a.x and y >= a.y and x + wide <= a.x + a.width and y + high <= a.y + a.height)
     press(w, "t", 17, cmd)
     yield 1500
     press(w, "t", 17, cmd)
