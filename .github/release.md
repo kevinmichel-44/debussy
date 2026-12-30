@@ -1,14 +1,14 @@
-## Installer
+## Install
 
-**Mac** (puce Apple, macOS 15 ou plus récent) : ouvre le `.dmg` et glisse Debussy dans Applications. L'application n'est pas signée par
-un compte Apple, donc macOS la bloque au premier lancement. Autorise-la une fois avec
-`xattr -dr com.apple.quarantine /Applications/Debussy.app`, ou dans Réglages Système > Confidentialité et sécurité > Ouvrir quand même.
+**macOS 15 or later, Apple chip:** open the `.dmg` and drag Debussy to Applications. The app is not signed by an Apple account, so macOS
+blocks the first start. Allow it once with `xattr -dr com.apple.quarantine /Applications/Debussy.app`, or in System Settings > Privacy &
+Security > Open Anyway.
 
-**Ubuntu, Debian** : `sudo apt install ./debussy_*_all.deb`
+**Ubuntu and Debian:** `sudo apt install ./debussy_*_all.deb`
 
-Debussy s'appelait cc-home. Tes réglages et tes coûts sont repris. Sur Ubuntu et Debian, le paquet remplace l'ancien. Sur Mac,
-mets l'ancien `cc-home.app` à la corbeille.
+The `claude` command must be installed. `gh` is optional and gives the state of pull requests.
 
-La commande `claude` doit déjà être installée. `gh` est facultatif : il sert à l'état des PR.
+Debussy was called cc-home. Your settings and costs are kept. On Ubuntu and Debian, the package replaces the old one. On macOS, move the old
+`cc-home.app` to the trash.
 
-L'icône reprend le symbole de Claude, une marque d'Anthropic : usage privé seulement.
+The icon uses the Claude symbol, a trademark of Anthropic. Private use only.
