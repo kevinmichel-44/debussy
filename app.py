@@ -1167,6 +1167,7 @@ def main():
     if not shutil.which(SHELL):
         sys.exit(f"cc-home : shell introuvable ({SHELL})")
     GLib.set_prgname(APP_ID)
+    Gtk.Window.set_default_icon_name(APP_ID)
     app = Gtk.Application(application_id=APP_ID)
 
     def activate(a):

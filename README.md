@@ -39,4 +39,5 @@ Python système + GTK 3 + VTE (le moteur de gnome-terminal). Pas d'Electron, pas
 - Tests : `/usr/bin/python3 -m unittest`.
 - `~/.config/cc-home/config.json` : seuils, zoom, modèles, `roots` (dossiers où chercher les dépôts).
 - `~/.local/state/cc-home/` : coûts relevés, dernières sessions ouvertes.
+- `icons/` : icône de l'application. Elle reprend le symbole de Claude, une marque d'Anthropic : usage privé seulement.
 - `openspec/` : spécifications.
