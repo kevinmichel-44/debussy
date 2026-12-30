@@ -42,9 +42,9 @@ class Window(Gtk.ApplicationWindow):
         super().__init__(application=app, title="cc-home")
         screen = Gdk.Display.get_default()
         area = self.area = (screen.get_primary_monitor() or screen.get_monitor(0)).get_workarea()
-        self.set_default_size(min(1400, area.width), min(880, area.height))
+        self.set_default_size(min(1400, area.width), min(880, area.height - 40))  # 40 : barre de titre
         if system.MAC:  # sinon la barre de titre passe sous la barre de menus
-            self.connect("map-event", lambda *_: GLib.idle_add(self.place) and False)
+            self.placing = self.connect("map-event", lambda *_: GLib.idle_add(self.place) and False)
         self.cfg = core.load_config()
         self.font = "Menlo 13"
         if not system.MAC:
@@ -104,6 +104,8 @@ class Window(Gtk.ApplicationWindow):
         return x + head.x, y + head.y, head.width, foot.y + foot.height - head.y
 
     def place(self):
+        """Centre la fenêtre dans la zone libre, à l'ouverture seulement."""
+        self.disconnect(self.placing)
         area, (x, y, w, h) = self.area, self.frame()
         px, py = self.get_position()
         self.move(px + area.x + max(0, area.width - w) // 2 - x, py + area.y + max(0, area.height - h) // 2 - y)
