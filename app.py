@@ -63,6 +63,9 @@ class Window(Gtk.ApplicationWindow):
             ("Raccourcis", "f1", lambda: dialogs.shortcuts(self, self.commands)),
         ]
         self.keymap = {k: f for _, k, f in self.commands if k}
+        self.term_css = Gtk.CssProvider()
+        self.term_css.load_from_data(theme.term_css(self.cfg["palette"]).encode())
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.term_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.build()
         self.connect("key-press-event", self.on_key)
         self.connect("delete-event", self.on_close)
@@ -1138,6 +1141,12 @@ class Window(Gtk.ApplicationWindow):
             if found:
                 return self.focus(found[0])
         self.say("Aucune autre session à traiter dans cette fenêtre.")
+
+    def set_palette(self, name):
+        self.set_cfg("palette", name)
+        self.term_css.load_from_data(theme.term_css(name).encode())
+        for p in self.panes:
+            p.set_palette(name)
 
     def zoom(self, step):
         self.set_cfg("font_scale", round(min(3, max(0.5, self.cfg["font_scale"] + step)), 1))

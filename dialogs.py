@@ -290,6 +290,18 @@ def settings(win):
         s.connect("scroll-event", lambda w, _: not w.has_focus())
         s.connect("value-changed", lambda w, k=key: win.set_cfg(k, w.get_value()))
         rows.append((text, s))
+    numbers = [s for _, s in rows]
+    names = list(theme.PALETTES)
+    colors, sample = combo(names, win.cfg["palette"]), Gtk.Label()
+
+    def show_palette():
+        bg, fg, _, ansi = theme.palette(colors.get_active_text())
+        spans = "".join(f'<span foreground="{c}">██</span>' for c in ansi[1:7] + ansi[9:15])
+        sample.set_markup(f'<span font_family="monospace" background="{bg}" foreground="{fg}">  Aa 123  {spans}  </span>')
+    show_palette()
+    colors.connect("changed", lambda w: (win.set_palette(w.get_active_text()), show_palette()))
+    rows.append(("Couleurs du terminal", colors))
+    rows.append(("Aperçu", sample))
     github = Gtk.CheckButton(label="Lire l'état des PR avec gh (lecture seule)")
     github.set_active(win.cfg["github"])
     github.connect("toggled", lambda w: win.set_cfg("github", w.get_active()))
@@ -314,7 +326,7 @@ def settings(win):
                  label("Le coût est une estimation, relevée pour les sessions lancées depuis cc-home.", "dim", wrap=True)))
     d.show_all()
     d.run()
-    for _, s in rows:
+    for s in numbers:
         s.update()  # un nombre tapé puis Échap compte aussi
     d.destroy()
 
