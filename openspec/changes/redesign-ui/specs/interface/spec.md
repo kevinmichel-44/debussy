@@ -9,6 +9,21 @@ Every session status SHALL have a shape and a word as well as a colour, in the l
 - **WHEN** the window is seen without colour
 - **THEN** waiting, busy, idle and ended sessions are still told apart
 
+#### Scenario: Animations turned off
+
+- **WHEN** GNOME animations are off
+- **THEN** no status moves, and working, ready and waiting sessions are still told apart
+
+### Requirement: Show work by motion
+
+In the list, the sign of a session SHALL turn while it works, SHALL be still when it is ready, and SHALL look different when it
+waits for the user. The app SHALL NOT redraw a sign that is still or hidden.
+
+#### Scenario: Work ends
+
+- **WHEN** a working session becomes ready
+- **THEN** its rings stop
+
 ### Requirement: Order sessions by need for attention
 
 The session list SHALL group sessions in this order: to handle (waiting, unread), working (busy, shell), ready (idle). An

@@ -16,6 +16,7 @@ import dialogs  # noqa: E402
 import prs  # noqa: E402
 import search  # noqa: E402
 import theme  # noqa: E402
+from emblem import Emblem  # noqa: E402
 from terminal import SHELL, Pane  # noqa: E402
 from widgets import (List, add_classes, ago, background, basename, box, button, duration, icon, label, level,  # noqa: E402
                      row, scrolled, set_class, short_age, size, spread, status_icon, tilde, usd)
@@ -378,7 +379,7 @@ class Window(Gtk.ApplicationWindow):
             if why:
                 text = "\n".join(x for x in why.split("\n") if x.strip())[:600]
                 body.pack_start(label(text, wrap=True, lines=3), False, False, 0)
-            rows.append(row(box(False, 12, status_icon(state)), sid=s["sessionId"], action=lambda s=s: self.open_session(s)))
+            rows.append(row(box(False, 12, Emblem(state)), sid=s["sessionId"], action=lambda s=s: self.open_session(s)))
             rows[-1].get_child().pack_start(body, True, True, 0)
         self.queue.refill(rows)
         self.queue.empty("Rien à traiter. Les sessions qui attendent une réponse ou ont fini apparaissent ici.")
@@ -972,7 +973,7 @@ class Window(Gtk.ApplicationWindow):
                 signs += [icon(*theme.CI[badge[0]][:2])] if badge[0] else []
                 top = spread(label(name), *signs, label(age, "dim"), spacing=6)
                 place = "" if s["pane"] else "Arrière-plan" if s.get("jobId") else "Autre terminal"
-                r = row(box(False, 8, status_icon(s["state"])), sid=s["sessionId"], pane=s["pane"],
+                r = row(box(False, 8, Emblem(s["state"])), sid=s["sessionId"], pane=s["pane"],
                         action=lambda s=s: self.open_session(s))
                 r.get_child().pack_start(box(True, 2, top, spread(label(meta, "dim"), label(cost, "dim"))), True, True, 0)
                 if s.get("jobId") and s.get("kind") != "interactive":
@@ -991,7 +992,7 @@ class Window(Gtk.ApplicationWindow):
             if found:
                 rows.append(row(label(f"{title} ({len(found)})"), "head"))
             for p, name, state in found:
-                sign = status_icon(state) if state else icon("utilities-terminal-symbolic", "mfg")
+                sign = Emblem(state) if state else icon("utilities-terminal-symbolic", "mfg")
                 r = row(box(False, 8, sign), sid=p.sid or f"pane-{id(p)}", pane=p, action=lambda p=p: self.focus(p))
                 r.get_child().pack_start(label(name), True, True, 0)
                 r.get_child().pack_start(self.close_button(p), False, False, 0)

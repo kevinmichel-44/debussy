@@ -10,6 +10,8 @@ from unittest import mock
 T = tempfile.mkdtemp()
 os.environ.update(CLAUDE_CONFIG_DIR=f"{T}/claude", CC_HOME_STATE=f"{T}/state", CC_HOME_CONFIG=f"{T}/c.json")
 import core
+if not core.STATE.startswith(T):
+    raise RuntimeError("core est déjà chargé avec les vraies données : importer test_core en premier")
 
 
 def sh(cwd, *a):

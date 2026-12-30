@@ -11,6 +11,7 @@
 
 - [x] 2.4 macOS window: sidebar, full-width tabs, dimmed panes, status bar
 - [x] 2.5 One list in place of the tabs: synced selection, shells, ended sessions, close button
+- [x] 2.6 Animated emblem as the status sign of a session
 
 ## 3. Keyboard and feedback
 
