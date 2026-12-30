@@ -30,7 +30,7 @@ sets the colours, and a proportional font keeps the terminal distinct from the i
 
 ## Decisions
 
-**D1. Layout.** The user asked for a macOS window close to iTerm. One sidebar holds the pages, then everything that is open.
+**D1. Layout.** The user asked for a window close to iTerm, then for the window buttons of the system. One sidebar holds the pages, then everything that is open.
 There are no tabs: they repeated the list, with less detail, and the two selections could differ.
 
 ```

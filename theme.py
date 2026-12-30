@@ -1,4 +1,5 @@
 """Couleurs, signes de statut et CSS. Jeu sombre du Padam Mobility Design System (docker-images/shared/design/tokens-app.css)."""
+import sys
 
 PADAM = {
     "bg": "#0b0f2a", "subtle": "#080b22", "card": "#12173a", "muted": "#171d44", "soft": "#17265a",
@@ -116,7 +117,7 @@ def colors(name):
 def apply(name):
     """Change les couleurs en cours et rend le CSS qui va avec."""
     T.update(colors(name))
-    return CSS % T
+    return (CSS + MAC_CSS if sys.platform == "darwin" else CSS) % T
 
 
 CSS = """
@@ -124,6 +125,12 @@ window, dialog, .dialog-vbox, .page { background: %(bg)s; color: %(fg)s; }
 * { outline: 2px solid transparent; outline-offset: -2px; }
 *:focus { outline-color: %(ring)s; }
 selection, entry selection { background: %(select)s; color: %(white)s; }
+/* Sans les boutons de fenêtre, qui gardent le thème du bureau. En tête : ces règles priment sur « button ». */
+button:not(.titlebutton) { background: %(muted)s; color: %(fg)s; border: 1px solid %(border)s; border-radius: 6px;
+  box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; padding: 4px 12px; min-height: 20px;
+  transition: background 120ms; }
+button:not(.titlebutton):hover { background: %(soft)s; }
+button:not(.titlebutton):disabled { color: %(mfg)s; background: transparent; }
 decoration, window.csd, dialog.csd, .csd .dialog-vbox { border-radius: 10px; }
 .csd .status { border-radius: 0 0 10px 10px; }
 .maximized decoration, .fullscreen decoration, .tiled decoration, window.maximized, window.fullscreen, window.tiled,
@@ -133,16 +140,7 @@ headerbar { background: %(subtle)s; color: %(fg)s; border: none; border-bottom: 
 .maximized headerbar, .fullscreen headerbar, .tiled headerbar { border-radius: 0; }
 headerbar .title { font-weight: 600; }
 headerbar:backdrop .title { color: %(mfg)s; }
-/* Boutons de fenêtre ronds, à gauche. Le signe apparaît au survol. */
-headerbar button.titlebutton { background: none; border: none; box-shadow: none; color: transparent;
-  min-width: 14px; min-height: 14px; padding: 5px 3px; margin: 0; }
-headerbar button.titlebutton image { border-radius: 50%%; padding: 0; min-width: 14px; min-height: 14px;
-  -gtk-icon-transform: scale(0.7); }
-headerbar button.titlebutton.close image { background: %(danger)s; }
-headerbar button.titlebutton.minimize image { background: %(warn)s; }
-headerbar button.titlebutton.maximize image { background: %(ok)s; }
-headerbar button.titlebutton:backdrop:not(:hover) image { background: %(border)s; }
-headerbar button.titlebutton:hover, headerbar button.titlebutton:focus { color: %(ink)s; }
+headerbar button.titlebutton { color: %(fg)s; -gtk-icon-shadow: none; }  /* lisible même si le bureau a un thème clair */
 .pages { padding: 8px; }
 .pages button { background: transparent; border: none; color: %(fg)s; padding: 4px 8px; font-weight: 400; }
 .pages button:hover { background: %(muted)s; }
@@ -165,11 +163,6 @@ row:hover button.close, row:selected button.close, row button.close:focus { opac
 .key { background: %(muted)s; border: 1px solid %(border)s; border-radius: 4px; padding: 1px 6px; font-size: 0.85em; }
 .ring { color: %(ring)s; } .ok { color: %(ok)s; } .warn { color: %(warn)s; }
 .link { color: %(link)s; } .danger { color: %(danger)s; } .mfg { color: %(mfg)s; }
-button { background: %(muted)s; color: %(fg)s; border: 1px solid %(border)s; border-radius: 6px;
-  box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; padding: 4px 12px; min-height: 20px;
-  transition: background 120ms; }
-button:hover { background: %(soft)s; }
-button:disabled { color: %(mfg)s; background: transparent; }
 button.primary { background: %(fg)s; color: %(ink)s; }
 button.primary:hover { background: %(white)s; }
 button.primary:disabled { background: transparent; color: %(mfg)s; }
@@ -181,7 +174,7 @@ entry, spinbutton, textview, textview text { background: %(card)s; color: %(fg)s
 entry, spinbutton { border: 1px solid %(mfg)s; border-radius: 6px; box-shadow: none; }
 entry:focus, spinbutton:focus { border-color: %(ring)s; }
 entry.error { border-color: %(danger)s; }
-spinbutton button { border: none; border-radius: 0; }
+spinbutton button:not(.titlebutton) { border: none; border-radius: 0; }
 check { background: %(card)s; border: 1px solid %(mfg)s; box-shadow: none; color: %(white)s; }
 check:checked { background: %(select)s; border-color: %(link)s; }
 stackswitcher button { margin: 0; }
@@ -209,4 +202,17 @@ levelbar.warn block.filled { background: %(warn)s; } levelbar.danger block.fille
 .toast { background: %(card)s; border-top: 2px solid %(ok)s; padding: 8px 16px; }
 .toast.error { border-color: %(danger)s; }
 menu { background: %(card)s; color: %(fg)s; }
+"""
+
+MAC_CSS = """
+/* Boutons de fenêtre ronds, à gauche. Le signe apparaît au survol. */
+headerbar button.titlebutton { background: none; border: none; box-shadow: none; color: transparent;
+  min-width: 14px; min-height: 14px; padding: 5px 3px; margin: 0; }
+headerbar button.titlebutton image { border-radius: 50%%; padding: 0; min-width: 14px; min-height: 14px;
+  -gtk-icon-transform: scale(0.7); }
+headerbar button.titlebutton.close image { background: %(danger)s; }
+headerbar button.titlebutton.minimize image { background: %(warn)s; }
+headerbar button.titlebutton.maximize image { background: %(ok)s; }
+headerbar button.titlebutton:backdrop:not(:hover) image { background: %(border)s; }
+headerbar button.titlebutton:hover, headerbar button.titlebutton:focus { color: %(ink)s; }
 """

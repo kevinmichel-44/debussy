@@ -1,5 +1,6 @@
 """Règles d'interface vérifiables sans écran."""
 import unittest
+from unittest import mock
 
 import cairo
 
@@ -22,6 +23,11 @@ class Theme(unittest.TestCase):
                 for back in ("fg", "white", "warn", "link", "ring"):  # bouton principal, pastilles
                     self.assertGreaterEqual(theme.contrast(t["ink"], t[back]), 4.5)
                 self.assertGreaterEqual(theme.contrast(t["primary"], t["bg"]), 3)
+
+    def test_window_buttons_follow_the_system(self):
+        for platform, ours in (("linux", False), ("darwin", True)):
+            with self.subTest(platform=platform), mock.patch("sys.platform", platform):
+                self.assertEqual("button.titlebutton.close" in theme.apply("Padam"), ours)
 
     def test_apply_and_return_to_padam(self):
         self.addCleanup(theme.apply, "Padam")

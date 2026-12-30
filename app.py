@@ -1219,7 +1219,8 @@ def main():
             return a.get_active_window().present()
         gtk = Gtk.Settings.get_default()
         gtk.set_property("gtk-application-prefer-dark-theme", True)
-        gtk.set_property("gtk-decoration-layout", "close,minimize,maximize:")
+        if sys.platform == "darwin":  # ailleurs, les boutons de fenêtre sont ceux du bureau
+            gtk.set_property("gtk-decoration-layout", "close,minimize,maximize:")
         a.win = Window(a)
         a.win.present()
     app.connect("activate", activate)
