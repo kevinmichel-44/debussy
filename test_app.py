@@ -6,6 +6,7 @@ import cairo
 
 import test_core  # noqa: F401  en premier : il éloigne core des vraies données de l'utilisateur
 import emblem
+import glyphs
 import theme
 
 
@@ -18,23 +19,23 @@ class Theme(unittest.TestCase):
                     with self.subTest(theme=name, token=token, surface=surface):
                         self.assertGreaterEqual(theme.contrast(t[token], t[surface]), 4.5)
             with self.subTest(theme=name):
-                self.assertEqual(t.keys(), theme.PADAM.keys())
+                self.assertEqual(t.keys(), theme.T.keys())
                 self.assertGreaterEqual(theme.contrast(t["white"], t["select"]), 4.5)
-                for back in ("fg", "white", "warn", "link", "ring"):  # bouton principal, pastilles
+                for back in ("fg", "strong", "warn", "link", "ring", "blue", "violet", "ok", "mfg"):  # pastilles
                     self.assertGreaterEqual(theme.contrast(t["ink"], t[back]), 4.5)
                 self.assertGreaterEqual(theme.contrast(t["primary"], t["bg"]), 3)
 
     def test_window_buttons_follow_the_system(self):
         for platform, ours in (("linux", False), ("darwin", True)):
             with self.subTest(platform=platform), mock.patch("sys.platform", platform):
-                self.assertEqual("button.titlebutton.close" in theme.apply("Padam"), ours)
+                self.assertEqual("button.titlebutton.close" in theme.apply(theme.DEFAULT), ours)
 
-    def test_apply_and_return_to_padam(self):
-        self.addCleanup(theme.apply, "Padam")
+    def test_apply_and_return_to_the_default(self):
+        self.addCleanup(theme.apply, theme.DEFAULT)
         self.assertIn("#282a36", theme.apply("Dracula"))
         self.assertEqual(theme.T["bg"], "#282a36")
-        self.assertNotIn("#282a36", theme.apply("Padam"))
-        self.assertEqual(theme.T, theme.PADAM)
+        self.assertNotIn("#282a36", theme.apply(theme.DEFAULT))
+        self.assertEqual(theme.T, theme.colors(theme.DEFAULT))
 
     def test_terminal_palettes(self):
         for name, (bg, fg, cursor, ansi) in theme.PALETTES.items():
@@ -46,8 +47,22 @@ class Theme(unittest.TestCase):
                     self.assertGreaterEqual(theme.contrast(colour, bg), 1.5)
                 for colour in (bg, fg, cursor, *ansi):
                     self.assertRegex(colour, "^#[0-9a-f]{6}$")
-        for unknown in ("nouvelle", None, []):
-            self.assertIs(theme.palette(unknown), theme.PALETTES["Padam"])
+        for unknown in ("nouvelle", "Padam", None, []):  # Padam a été retiré
+            self.assertIs(theme.palette(unknown), theme.PALETTES[theme.DEFAULT])
+
+    def test_two_light_themes(self):
+        self.assertEqual([n for n in theme.PALETTES if theme.is_light(n)], ["GitHub clair", "Catppuccin Latte"])
+
+    def test_glyphs_draw_in_every_theme(self):
+        """Un tracé mal écrit, ou un nom sans couleur, échoue ici et pas à l'écran."""
+        self.addCleanup(theme.apply, theme.DEFAULT)
+        for name in theme.PALETTES:
+            theme.apply(name)
+            for shape in glyphs.SHAPES:
+                with self.subTest(theme=name, shape=shape):
+                    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, 22, 22)
+                    glyphs.paint(cairo.Context(s), shape, 22, shape in glyphs.HUES)
+                    self.assertGreater(len(set(bytes(s.get_data()))), 2)
 
     @staticmethod
     def grey(state, now, still=False):

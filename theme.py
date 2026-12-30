@@ -1,22 +1,13 @@
-"""Couleurs, signes de statut et CSS. Jeu sombre du Padam Mobility Design System (docker-images/shared/design/tokens-app.css)."""
+"""Couleurs, signes de statut et CSS."""
 import sys
 
-PADAM = {
-    "bg": "#0b0f2a", "subtle": "#080b22", "card": "#12173a", "muted": "#171d44", "soft": "#17265a",
-    "fg": "#eceef7", "mfg": "#a4aac8", "white": "#ffffff", "ink": "#1d1a3f",
-    "border": "#252b52",  # séparateurs décoratifs seulement
-    "primary": "#156ffb",  # fonds, jamais du texte
-    "select": "#0c5bd8",  # fond d'un texte sélectionné
-    "ring": "#40c5ee", "link": "#90e5ff", "ok": "#3cd37c", "warn": "#fcbc06", "danger": "#ff8fa9",
-}
-T = dict(PADAM)  # couleurs en cours, remplacées par apply()
+DEFAULT = "Catppuccin Mocha"
+T = {}  # couleurs en cours, remplies par apply()
 SURFACES = ("bg", "subtle", "card", "muted", "soft")
 # Thèmes : (fond, texte, curseur, les 16 couleurs ANSI). colors() en tire les couleurs du reste de la fenêtre.
-# Deux écarts avec les originaux, illisibles sur leur fond : le bleu d'iTerm et le gris de Solarized.
+# Écarts avec les originaux, illisibles sur leur fond : le bleu d'iTerm, le gris de Solarized, le jaune et le blanc de GitHub,
+# le curseur et les blancs de Catppuccin Latte.
 PALETTES = {name: (bg, fg, cursor, ansi.split()) for name, bg, fg, cursor, ansi in (
-    ("Padam", PADAM["bg"], PADAM["fg"], PADAM["ring"],
-     "#171d44 #ff8fa9 #3cd37c #fcbc06 #5b9bff #c4a5ff #40c5ee #d5d9ec "
-     "#7d86b5 #ffb3c4 #7ee5a8 #ffde77 #8fbcff #dcc8ff #90e5ff #ffffff"),
     ("iTerm", "#000000", "#c7c7c7", "#c7c7c7",
      "#000000 #c91b00 #00c200 #c7c400 #6871ff #ca30c7 #00c5c7 #c7c7c7 "
      "#686868 #ff6e67 #5ffa68 #fffc67 #6871ff #ff77ff #60fdff #ffffff"),
@@ -41,6 +32,12 @@ PALETTES = {name: (bg, fg, cursor, ansi.split()) for name, bg, fg, cursor, ansi 
     ("Tokyo Night", "#1a1b26", "#c0caf5", "#c0caf5",
      "#15161e #f7768e #9ece6a #e0af68 #7aa2f7 #bb9af7 #7dcfff #a9b1d6 "
      "#414868 #f7768e #9ece6a #e0af68 #7aa2f7 #bb9af7 #7dcfff #c0caf5"),
+    ("GitHub clair", "#ffffff", "#1f2328", "#0969da",
+     "#24292f #cf222e #116329 #9a6700 #0969da #8250df #1b7c83 #6e7781 "
+     "#57606a #a40e26 #1a7f37 #7d4e00 #218bff #a475f9 #3192aa #8c959f"),
+    ("Catppuccin Latte", "#eff1f5", "#4c4f69", "#1e66f5",
+     "#5c5f77 #d20f39 #40a02b #df8e1d #1e66f5 #ea76cb #179299 #8c8fa1 "
+     "#6c6f85 #d20f39 #40a02b #df8e1d #1e66f5 #ea76cb #179299 #7c7f93"),
 )}
 
 # état : (icône symbolique, couleur, mot). La forme et le mot suffisent sans la couleur.
@@ -70,9 +67,13 @@ def group(name):
     return next((g for g, names in GROUPS if name in names), "PRÊTES")
 
 
+def known(name):
+    """Un nom inconnu, écrit à la main dans config.json ou retiré depuis, rend le thème par défaut."""
+    return name if name in list(PALETTES) else DEFAULT
+
+
 def palette(name):
-    """Un nom inconnu, écrit à la main dans config.json, rend la palette Padam."""
-    return PALETTES[name if name in list(PALETTES) else "Padam"]
+    return PALETTES[known(name)]
 
 
 def contrast(a, b):
@@ -98,19 +99,25 @@ def shift(colour, toward, backs, ratio):
     return toward
 
 
+def is_light(name):
+    bg = palette(name)[0]
+    return contrast(bg, "#000000") > contrast(bg, "#ffffff")
+
+
 def colors(name):
-    """Couleurs de la fenêtre pour un thème. Padam garde les siennes, les autres se déduisent du terminal."""
+    """Couleurs de la fenêtre, déduites de celles du terminal."""
     bg, fg, _, ansi = palette(name)
-    if palette(name) is PALETTES["Padam"]:
-        return dict(PADAM)
     white, black, accent = "#ffffff", "#000000", ansi[4]
-    c = {"bg": bg, "subtle": mix(bg, black, 0.2), "card": mix(bg, fg, 0.05), "muted": mix(bg, fg, 0.1),
-         "soft": mix(bg, accent, 0.22), "white": white, "ink": mix(bg, black, 0.5), "border": mix(bg, fg, 0.16),
-         "primary": shift(accent, white, [bg], 3), "select": shift(accent, black, [white], 4.5)}
+    light = is_light(name)
+    away = black if light else white  # là où pousser une couleur pour qu'elle se lise
+    c = {"bg": bg, "subtle": mix(bg, black, 0.03 if light else 0.2), "card": mix(bg, fg, 0.05), "muted": mix(bg, fg, 0.1),
+         "soft": mix(bg, accent, 0.16 if light else 0.22), "white": white, "strong": away,
+         "ink": white if light else mix(bg, black, 0.5), "border": mix(bg, fg, 0.16),
+         "primary": shift(accent, away, [bg], 3), "select": shift(accent, black, [white], 4.5)}
     backs = [c[s] for s in SURFACES]
     for token, colour in (("fg", fg), ("mfg", mix(fg, bg, 0.3)), ("ring", ansi[6]), ("link", ansi[14]), ("ok", ansi[2]),
-                          ("warn", ansi[3]), ("danger", ansi[9])):
-        c[token] = shift(colour, white, backs, 4.5)
+                          ("warn", ansi[3]), ("danger", ansi[9]), ("blue", ansi[4]), ("violet", ansi[5])):
+        c[token] = shift(colour, away, backs, 4.5)
     return c
 
 
@@ -164,7 +171,7 @@ row:hover button.close, row:selected button.close, row button.close:focus { opac
 .ring { color: %(ring)s; } .ok { color: %(ok)s; } .warn { color: %(warn)s; }
 .link { color: %(link)s; } .danger { color: %(danger)s; } .mfg { color: %(mfg)s; }
 button.primary { background: %(fg)s; color: %(ink)s; }
-button.primary:hover { background: %(white)s; }
+button.primary:hover { background: %(strong)s; }
 button.primary:disabled { background: transparent; color: %(mfg)s; }
 button.flat { background: transparent; border-color: transparent; padding: 2px 6px; }
 button.job { font-weight: 400; }
@@ -216,3 +223,5 @@ headerbar button.titlebutton.maximize image { background: %(ok)s; }
 headerbar button.titlebutton:backdrop:not(:hover) image { background: %(border)s; }
 headerbar button.titlebutton:hover, headerbar button.titlebutton:focus { color: %(ink)s; }
 """
+
+apply(DEFAULT)

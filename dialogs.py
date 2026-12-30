@@ -293,7 +293,7 @@ def settings(win):
         rows.append((text, s))
     numbers = [s for _, s in rows]
     names = list(theme.PALETTES)
-    colors, sample = combo(names, win.cfg["palette"]), Gtk.Label()
+    colors, sample = combo(names, theme.known(win.cfg["palette"])), Gtk.Label()
 
     def show_palette():
         bg, fg, _, ansi = theme.palette(colors.get_active_text())
