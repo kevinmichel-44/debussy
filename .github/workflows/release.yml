@@ -1,6 +1,7 @@
 name: release
-# Un tag v1.2.3 construit et essaie le .dmg et le .deb, puis publie la release. Lancé à la main : construit sans publier.
+# Un tag v1.2.3 construit et essaie le .dmg et le .deb, puis publie la release. Sur une PR ou lancé à la main : construit sans publier.
 on:
+  pull_request:
   push:
     tags: ["v*"]
   workflow_dispatch:

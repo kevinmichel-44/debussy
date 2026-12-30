@@ -89,7 +89,7 @@ Settings are in `~/.config/debussy/config.json`. Recorded costs are in `~/.local
 /usr/bin/python3 -m unittest
 ```
 
-Specifications are in `openspec/`. To publish a release, push a tag such as `v1.2.3`: GitHub Actions builds, tests and publishes the
+Specifications are in `openspec/`. Changes go through a pull request, which must pass the `linux` and `mac` jobs. To publish a release, push a tag such as `v1.2.3`: GitHub Actions builds, tests and publishes the
 `.deb` and the `.dmg`.
 
 The interface icons come from [Lucide](https://lucide.dev), under the ISC and MIT licences. The application icon uses the Claude
