@@ -25,8 +25,6 @@ class Pane(Gtk.Box):
         add_classes(self, "term")
         t = self.term = Vte.Terminal()
         self.set_palette(win.cfg["palette"])
-        t.set_color_highlight(rgba(T["select"]))
-        t.set_color_highlight_foreground(rgba(T["white"]))
         t.set_font(Pango.FontDescription(win.font))
         t.set_font_scale(win.cfg["font_scale"])
         t.set_scrollback_lines(20000)
@@ -58,6 +56,8 @@ class Pane(Gtk.Box):
         bg, fg, cursor, ansi = palette(name)
         self.term.set_colors(rgba(fg), rgba(bg), [rgba(x) for x in ansi])
         self.term.set_color_cursor(rgba(cursor))
+        self.term.set_color_highlight(rgba(T["select"]))
+        self.term.set_color_highlight_foreground(rgba(T["white"]))
 
     def spawn(self):
         self.exited = False

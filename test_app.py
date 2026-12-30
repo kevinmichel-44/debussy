@@ -9,16 +9,26 @@ import theme
 
 
 class Theme(unittest.TestCase):
-    def test_text_contrast(self):
-        for token in ("fg", "mfg", "ring", "link", "ok", "warn", "danger"):
-            for surface in theme.SURFACES:
-                with self.subTest(token=token, surface=surface):
-                    self.assertGreaterEqual(theme.contrast(theme.T[token], theme.T[surface]), 4.5)
-        self.assertGreaterEqual(theme.contrast(theme.T["white"], theme.T["select"]), 4.5)
-        self.assertGreaterEqual(theme.contrast(theme.T["ink"], theme.T["fg"]), 4.5)
+    def test_every_theme_is_readable(self):
+        for name in theme.PALETTES:
+            t = theme.colors(name)
+            for token in ("fg", "mfg", "ring", "link", "ok", "warn", "danger"):
+                for surface in theme.SURFACES:
+                    with self.subTest(theme=name, token=token, surface=surface):
+                        self.assertGreaterEqual(theme.contrast(t[token], t[surface]), 4.5)
+            with self.subTest(theme=name):
+                self.assertEqual(t.keys(), theme.PADAM.keys())
+                self.assertGreaterEqual(theme.contrast(t["white"], t["select"]), 4.5)
+                for back in ("fg", "white", "warn", "link", "ring"):  # bouton principal, pastilles
+                    self.assertGreaterEqual(theme.contrast(t["ink"], t[back]), 4.5)
+                self.assertGreaterEqual(theme.contrast(t["primary"], t["bg"]), 3)
 
-    def test_selected_tab_line(self):
-        self.assertGreaterEqual(theme.contrast(theme.T["primary"], theme.T["bg"]), 3)
+    def test_apply_and_return_to_padam(self):
+        self.addCleanup(theme.apply, "Padam")
+        self.assertIn("#282a36", theme.apply("Dracula"))
+        self.assertEqual(theme.T["bg"], "#282a36")
+        self.assertNotIn("#282a36", theme.apply("Padam"))
+        self.assertEqual(theme.T, theme.PADAM)
 
     def test_terminal_palettes(self):
         for name, (bg, fg, cursor, ansi) in theme.PALETTES.items():

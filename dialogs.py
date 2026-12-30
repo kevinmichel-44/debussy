@@ -300,7 +300,7 @@ def settings(win):
         sample.set_markup(f'<span font_family="monospace" background="{bg}" foreground="{fg}">  Aa 123  {spans}  </span>')
     show_palette()
     colors.connect("changed", lambda w: (win.set_palette(w.get_active_text()), show_palette()))
-    rows.append(("Couleurs du terminal", colors))
+    rows.append(("Thème", colors))
     rows.append(("Aperçu", sample))
     github = Gtk.CheckButton(label="Lire l'état des PR avec gh (lecture seule)")
     github.set_active(win.cfg["github"])

@@ -60,7 +60,7 @@ There are no tabs: they repeated the list, with less detail, and the two selecti
 - The status bar shows the current pane on the left, and the limits and the cost of the day on the right.
 - The palette has no title bar.
 - The sidebar hides with Ctrl+Maj+B. The status bar then shows the number of sessions to handle.
-- Colours stay those of the Padam Mobility Design System, not the greys of iTerm.
+- Colours are those of the Padam Mobility Design System by default. The user can choose another theme in the settings.
 - Shortcuts stay on Ctrl+Maj. GNOME takes many Super combinations, so Super cannot stand for Cmd.
 
 **D2. Status signs.** Shape, colour and word together. Icons come from the system symbolic set, never emoji.
@@ -78,7 +78,8 @@ In the session list and in the queue, the sign is the emblem of the app: the Cla
 
 The small sign stays in the palette and in the status bar, where the emblem is too small to read.
 
-**D3. Tokens.** One table in the code. Contrast is measured on the page background `#0b0f2a`.
+**D3. Tokens.** One table in the code, for the Padam theme. The other themes derive the same tokens from their terminal colours, and
+each text token is made lighter until it reaches 4.5:1 on every surface. Contrast is measured on the page background `#0b0f2a`.
 
 | Token | Value | Contrast | Use |
 |---|---|---|---|
