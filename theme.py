@@ -123,7 +123,7 @@ def colors(name):
          "primary": shift(accent, away, [bg], 3), "select": shift(accent, black, [white], 4.5)}
     backs = [c[s] for s in SURFACES]
     for token, colour in (("fg", fg), ("mfg", mix(fg, bg, 0.3)), ("ring", ansi[6]), ("link", ansi[14]), ("ok", ansi[2]),
-                          ("warn", ansi[3]), ("danger", ansi[9]), ("blue", ansi[4]), ("violet", ansi[5])):
+                          ("warn", ansi[3]), ("danger", ansi[9])):
         c[token] = shift(colour, away, backs, 4.5)
     return c
 

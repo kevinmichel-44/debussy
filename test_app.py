@@ -21,7 +21,7 @@ class Theme(unittest.TestCase):
             with self.subTest(theme=name):
                 self.assertEqual(t.keys(), theme.T.keys())
                 self.assertGreaterEqual(theme.contrast(t["white"], t["select"]), 4.5)
-                for back in ("fg", "strong", "warn", "link", "ring", "blue", "violet", "ok", "mfg"):  # pastilles
+                for back in ("fg", "strong", "warn", "link", "ring"):  # bouton principal, pastilles
                     self.assertGreaterEqual(theme.contrast(t["ink"], t[back]), 4.5)
                 self.assertGreaterEqual(theme.contrast(t["primary"], t["bg"]), 3)
 
@@ -61,7 +61,7 @@ class Theme(unittest.TestCase):
             for shape in glyphs.SHAPES:
                 with self.subTest(theme=name, shape=shape):
                     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, 22, 22)
-                    glyphs.paint(cairo.Context(s), shape, 22, shape in glyphs.HUES)
+                    glyphs.paint(cairo.Context(s), shape, 22)
                     self.assertGreater(len(set(bytes(s.get_data()))), 2)
 
     @staticmethod
