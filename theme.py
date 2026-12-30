@@ -3,13 +3,17 @@ import sys
 
 from lang import tr
 
-DEFAULT = "Catppuccin Mocha"
+DEFAULT = "Debussy"
 T = {}  # couleurs en cours, remplies par apply()
 SURFACES = ("bg", "subtle", "card", "muted", "soft")
 # Thèmes : (fond, texte, curseur, les 16 couleurs ANSI). colors() en tire les couleurs du reste de la fenêtre.
 # Écarts avec les originaux, illisibles sur leur fond : le bleu d'iTerm, le gris de Solarized, le jaune et le blanc de GitHub,
 # le curseur et les blancs de Catppuccin Latte.
 PALETTES = {name: (bg, fg, cursor, ansi.split()) for name, bg, fg, cursor, ansi in (
+    # Les couleurs du logo. L'ambre tient la place du bleu : il devient la couleur d'accent de la fenêtre.
+    ("Debussy", "#241b17", "#f6e7ce", "#e18a2f",
+     "#4a3a31 #dc6145 #a9b665 #f0c36c #e18a2f #d58a86 #8fb8a4 #ddc7a3 "
+     "#7a6557 #ec7a5e #bfcb80 #f7d68f #f0a552 #e5a5a0 #abd0bd #fff4e2"),
     ("iTerm", "#000000", "#c7c7c7", "#c7c7c7",
      "#000000 #c91b00 #00c200 #c7c400 #6871ff #ca30c7 #00c5c7 #c7c7c7 "
      "#686868 #ff6e67 #5ffa68 #fffc67 #6871ff #ff77ff #60fdff #ffffff"),

@@ -11,6 +11,7 @@ T = tempfile.mkdtemp()
 os.environ.update(CLAUDE_CONFIG_DIR=f"{T}/claude", DEBUSSY_STATE=f"{T}/state", DEBUSSY_CONFIG=f"{T}/c.json")
 import core
 import system
+import theme
 if not core.STATE.startswith(T):
     raise RuntimeError("core est déjà chargé avec les vraies données : importer test_core en premier")
 
@@ -54,6 +55,7 @@ class Config(unittest.TestCase):
         with open(core.CONFIG, "w") as f:
             f.write('{"templates": [1],}')
         self.assertEqual(core.load_config(), core.DEFAULTS)
+        self.assertEqual(core.DEFAULTS["palette"], theme.DEFAULT)
         with self.assertRaisesRegex(ValueError, "illisible"):
             core.save_config("github", False)
         with open(core.CONFIG) as f:

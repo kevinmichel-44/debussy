@@ -42,7 +42,7 @@ DEFAULTS = {
     "context_pct": 80,
     "context_tokens": 300_000,
     "font_scale": 1.0,
-    "palette": "Catppuccin Mocha",  # thème, voir theme.PALETTES
+    "palette": "Debussy",  # thème, voir theme.PALETTES
     "language": "",  # voir lang.NAMES
     "github": True,
     "templates": [],

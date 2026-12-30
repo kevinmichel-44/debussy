@@ -56,7 +56,8 @@ Turn plugins on or off, update them, and see how many tokens each one adds to a 
 ### And also
 
 - Start a session from a saved prompt or a Shortcut story.
-- Choose one of ten themes, two of them light. The theme applies to the whole window.
+- Choose one of eleven themes, two of them light. The default one has the colours of the logo.
+  The theme applies to the whole window.
 - Choose the language in the settings: English, French, or the language of your system.
 - Keep sessions alive after you close the window. This setting is off by default.
 
