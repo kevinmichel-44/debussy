@@ -3,17 +3,17 @@
 set -euo pipefail
 [ "${CI:-}" = true ] || { echo "Réservé à la CI : ce script masque Homebrew."; exit 1; }
 hdiutil attach -quiet -mountpoint /tmp/dmg "$1"
-cp -R /tmp/dmg/cc-home.app /Applications/
+cp -R /tmp/dmg/Debussy.app /Applications/
 hdiutil detach -quiet /tmp/dmg
 sudo mv /opt/homebrew /opt/homebrew.off
 trap 'sudo mv /opt/homebrew.off /opt/homebrew' EXIT
-bin=/Applications/cc-home.app/Contents/MacOS/cc-home
-echo '{"session_id":"a","cost":{"total_cost_usd":1}}' | CC_HOME_STATE=/tmp/st "$bin" statusline
+bin=/Applications/Debussy.app/Contents/MacOS/debussy
+echo '{"session_id":"a","cost":{"total_cost_usd":1}}' | DEBUSSY_STATE=/tmp/st "$bin" statusline
 test -s /tmp/st/usage/a.json && echo "OK relevé d'usage"
 "$bin" > /tmp/direct.log 2>&1 & sleep 8
 kill $! || { head -40 /tmp/direct.log; exit 1; }
 echo "OK lancement direct"; head -20 /tmp/direct.log
-open /Applications/cc-home.app
+open /Applications/Debussy.app
 sleep 8
 osascript -e 'tell application "System Events" to keystroke "t" using command down' || echo "frappe refusée"
 sleep 3

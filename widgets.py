@@ -163,7 +163,7 @@ def background(work, done):
             r, e = work(), None
         except Exception as ex:
             r, e = None, ex
-            print(f"cc-home: {ex!r}", file=sys.stderr)
+            print(f"debussy: {ex!r}", file=sys.stderr)
         GLib.idle_add(finish, r, e)
     POOL.submit(run)
 

@@ -13,7 +13,7 @@ off by default.
 
 #### Scenario: Crash of the window
 
-- **WHEN** the cc-home process is killed while a background session works
+- **WHEN** the Debussy process is killed while a background session works
 - **THEN** the session continues, and the next start lists it and can attach to it
 
 ### Requirement: Stop a background session

@@ -78,7 +78,7 @@ red, yellow and green buttons on the left.
 #### Scenario: Buttons on the right
 
 - **WHEN** the desktop puts minimize, maximize and close on the right
-- **THEN** cc-home shows them there, with the icons of the desktop theme
+- **THEN** Debussy shows them there, with the icons of the desktop theme
 
 ### Requirement: Move between panes as in iTerm
 
