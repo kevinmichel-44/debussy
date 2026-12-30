@@ -7,7 +7,7 @@ gi.require_version("Vte", "2.91")
 from gi.repository import Gdk, GLib, Gtk, Pango, Vte  # noqa: E402
 
 import core  # noqa: E402
-from theme import ANSI_COLORS, T  # noqa: E402
+from theme import T, palette  # noqa: E402
 from widgets import add_classes, box, rgba  # noqa: E402
 
 SHELL = os.environ.get("SHELL") or "/bin/bash"
@@ -24,9 +24,9 @@ class Pane(Gtk.Box):
         self.pid, self.exited, self.status, self.unread = 0, False, "", False
         add_classes(self, "term")
         t = self.term = Vte.Terminal()
-        t.set_colors(rgba(T["fg"]), rgba(T["bg"]), [rgba(x) for x in ANSI_COLORS])
-        t.set_color_cursor(rgba(T["ring"]))
-        t.set_color_highlight(rgba(T["primary"]))
+        self.set_palette(win.cfg["palette"])
+        t.set_color_highlight(rgba(T["select"]))
+        t.set_color_highlight_foreground(rgba(T["white"]))
         t.set_font(Pango.FontDescription(win.font))
         t.set_font_scale(win.cfg["font_scale"])
         t.set_scrollback_lines(20000)
@@ -53,6 +53,11 @@ class Pane(Gtk.Box):
         self.pack_start(row, True, True, 0)
         self.show_all()
         self.spawn()
+
+    def set_palette(self, name):
+        bg, fg, cursor, ansi = palette(name)
+        self.term.set_colors(rgba(fg), rgba(bg), [rgba(x) for x in ansi])
+        self.term.set_color_cursor(rgba(cursor))
 
     def spawn(self):
         self.exited = False
