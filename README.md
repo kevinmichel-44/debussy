@@ -94,7 +94,7 @@ release, push a tag such as `v1.2.3`: GitHub Actions builds, tests and publishes
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). It does not cover the Claude symbol.
+The code is under the [MIT licence](LICENSE).
 
-The interface icons come from [Lucide](https://lucide.dev), under the ISC and MIT licences. The application icon uses the Claude
-symbol, a trademark of Anthropic. Debussy is an independent project: Anthropic does not sponsor, endorse or maintain it.
+The interface icons come from [Lucide](https://lucide.dev), under the ISC and MIT licences. Claude is a trademark
+of Anthropic. Debussy is an independent project: Anthropic does not sponsor, endorse or maintain it.

@@ -1,6 +1,5 @@
-"""Emblème d'une session : le logo au centre, trois cercles autour. Ils tournent quand la session travaille."""
+"""Emblème d'une session : le « D_ » du logo au centre, trois cercles autour. Ils tournent quand la session travaille."""
 import math
-import os
 import time
 
 import cairo
@@ -13,7 +12,6 @@ from gi.repository import GLib, Gtk  # noqa: E402
 from theme import T, contrast, status  # noqa: E402
 from widgets import rgba as parse  # noqa: E402
 
-LOGO = cairo.ImageSurface.create_from_png(f"{os.path.dirname(os.path.realpath(__file__))}/icons/logo.png")
 RINGS = ("#c05533", "#e18a2f")  # couleurs des rubans de l'icône. Le troisième suit le fond
 CREAM, BROWN = "#efdfc4", "#8a6242"
 SIZE = 30
@@ -50,22 +48,28 @@ def draw(c, size, state, now, still=False):
         c.set_line_width(1.7)
         c.stroke()
     c.restore()
-    k = 38 / LOGO.get_width()  # le logo occupe 40 % de son image
-    c.save()
-    c.scale(k, k)
-    if ended:
-        c.set_source_rgb(*rgb(T["mfg"]))
-        c.mask_surface(LOGO, -LOGO.get_width() / 2, -LOGO.get_height() / 2)
-    else:
-        c.set_source_surface(LOGO, -LOGO.get_width() / 2, -LOGO.get_height() / 2)
-        c.paint()
-    c.restore()
+    letter(c, T["mfg"] if ended else third)
     if waiting:
         badge(c, T["warn"], "?")
     elif state == "unread":
         badge(c, T["link"], "stop")
     elif busy and still:
         badge(c, T["ring"], "play")
+
+
+def letter(c, colour):
+    """« D_ » de l'icône, sans la fente du D : elle ne se voit pas à cette taille."""
+    c.set_source_rgb(*rgb(colour))
+    for x, w, h in ((-6, 7.6, 9), (-3.7, 3.1, 5)):  # le contour, puis le creux
+        r = h / 2
+        c.move_to(x, -r)
+        c.arc(x + w - r, 0, r, -math.pi / 2, math.pi / 2)
+        c.line_to(x, r)
+        c.close_path()
+    c.rectangle(2.3, 2.9, 4, 1.6)
+    c.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+    c.fill()
+    c.set_fill_rule(cairo.FILL_RULE_WINDING)
 
 
 def badge(c, colour, sign):
