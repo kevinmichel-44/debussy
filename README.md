@@ -92,4 +92,5 @@ Settings are in `~/.config/debussy/config.json`. Recorded costs are in `~/.local
 Specifications are in `openspec/`. To publish a release, push a tag such as `v1.2.3`: GitHub Actions builds, tests and publishes the
 `.deb` and the `.dmg`.
 
-The icon uses the Claude symbol, a trademark of Anthropic. Private use only.
+The interface icons come from [Lucide](https://lucide.dev), under the ISC and MIT licences. The application icon uses the Claude
+symbol, a trademark of Anthropic. Private use only.
