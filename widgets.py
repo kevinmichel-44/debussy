@@ -12,8 +12,10 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 import core  # noqa: E402
+import lang  # noqa: E402
 import system  # noqa: E402
 import theme  # noqa: E402
+from lang import tr  # noqa: E402
 
 POOL = ThreadPoolExecutor(4)
 
@@ -52,9 +54,9 @@ def icon(name, *classes):
 
 
 def status_icon(name):
-    ic, color, word = theme.status(name)
+    ic, color, _ = theme.status(name)
     w = icon(ic, color)
-    w.get_accessible().set_name(word)
+    w.get_accessible().set_name(theme.word(name))
     return w
 
 
@@ -180,16 +182,23 @@ def level(pct):
 
 
 def usd(v):
-    return f"{v:.2f} $".replace(".", ",")
+    return f"${v:.2f}" if lang.current == "en" else f"{v:.2f} $".replace(".", ",")
+
+
+def percent(v):
+    return tr("{p} %", p=f"{v:.0f}")
 
 
 def size(n):
-    return f"{n / 1e9:.1f} Go".replace(".", ",") if n >= 1e8 else f"{n / 1e6:.0f} Mo"
+    if n < 1e8:
+        return tr("{v} Mo", v=f"{n / 1e6:.0f}")
+    v = f"{n / 1e9:.1f}"
+    return tr("{v} Go", v=v if lang.current == "en" else v.replace(".", ","))
 
 
 def duration(s):
     s = max(0, int(s))
-    return f"{s // 86400} j {s % 86400 // 3600} h" if s >= 86400 else f"{s // 3600} h {s % 3600 // 60:02d}"
+    return tr("{d} j {h} h", d=s // 86400, h=s % 86400 // 3600) if s >= 86400 else f"{s // 3600} h {s % 3600 // 60:02d}"
 
 
 def clock(s):
@@ -200,12 +209,14 @@ def clock(s):
 
 def short_age(ts):
     s = max(0, time.time() - ts)
-    return "" if s < 60 else f"{int(s // 60)} min" if s < 3600 else f"{int(s // 3600)} h" if s < 86400 else f"{int(s // 86400)} j"
+    if s >= 86400:
+        return tr("{d} j", d=int(s // 86400))
+    return "" if s < 60 else f"{int(s // 60)} min" if s < 3600 else f"{int(s // 3600)} h"
 
 
 def ago(ts):
     a = short_age(ts)
-    return f"il y a {a}" if a else "à l'instant"
+    return tr("il y a {age}", age=a) if a else tr("à l'instant")
 
 
 def tilde(p):

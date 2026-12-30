@@ -6,6 +6,8 @@ import re
 import subprocess
 import time
 
+from lang import tr
+
 URL = re.compile(r"https://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)")
 FAILED = {"FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"}
 FIELDS = """... on PullRequest { number title state isDraft url headRefOid repository { nameWithOwner }
@@ -56,7 +58,7 @@ def graphql(query):
     except ValueError:
         data = None
     if not data:  # une PR inaccessible donne une erreur partielle : les autres restent lisibles
-        raise RuntimeError(r.stderr.strip().split("\n")[0] or "réponse GitHub illisible")
+        raise RuntimeError(r.stderr.strip().split("\n")[0] or tr("réponse GitHub illisible"))
     return data
 
 

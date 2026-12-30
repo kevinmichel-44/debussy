@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 
 import core
+from lang import tr
 
 WRITING = threading.Lock()  # deux commandes ne changent pas les réglages de Claude en même temps
 SERVER = re.compile(r"^(.+?): (.*) - (\S) (.+)$")
@@ -33,13 +34,13 @@ def servers(text):
             origin, short = rest.split(":", 1)
             source = f"plugin {origin}"
         elif name.startswith("claude.ai "):
-            short, source = name[len("claude.ai "):], "connecteur claude.ai"
+            short, source = name[len("claude.ai "):], tr("connecteur claude.ai")
         else:
-            short, source = name, "ajouté à la main"
+            short, source = name, tr("ajouté à la main")
         first = target.split(" ")[0]
         out.append({"id": name, "name": short, "source": source, "state": state, "word": word, "reason": reason,
                     "where": urlsplit(first).hostname or "" if web else f"local, {os.path.basename(first)}",
-                    "manual": source == "ajouté à la main"})
+                    "manual": short == name})
     return sorted(out, key=lambda s: (ORDER.index(s["state"]), s["name"].lower()))
 
 
@@ -54,12 +55,12 @@ def installed(rows):
         name, _, market = pid.partition("@")
         projects = sum(p.get("scope") in ("project", "local") for p in all_) if p.get("scope") not in ("project", "local") else 0
         scope, builtin = p.get("scope"), market == "builtin"
-        fixed = ("imposé par ton organisation" if scope == "managed" or p.get("lock") else
-                 "synchronisé par Claude" if scope == "synced" else "installé par un projet" if scope != "user" else "")
+        fixed = (tr("imposé par ton organisation") if scope == "managed" or p.get("lock") else
+                 tr("synchronisé par Claude") if scope == "synced" else tr("installé par un projet") if scope != "user" else "")
         version = p.get("version") if p.get("version") != "unknown" else ""
         n = len(p.get("mcpServers") or {})
-        note = [p.get("summary"), "intégré" if builtin else market, version, f"{n} serveur{'s' * (n > 1)} MCP" if n else "",
-                f"aussi dans {projects} projet{'s' * (projects > 1)}" if projects else "", fixed]
+        note = [p.get("summary"), tr("intégré") if builtin else market, version, tr("{n} serveur(s) MCP", n=n) if n else "",
+                tr("aussi dans {n} projet(s)", n=projects) if projects else "", fixed]
         out.append({"id": pid, "name": p.get("displayName") or name, "enabled": bool(p.get("enabled")), "fixed": bool(fixed),
                     "builtin": builtin, "servers": n, "note": " · ".join(filter(None, note))})
     return sorted(out, key=lambda p: (p["builtin"], p["name"].lower()))
@@ -69,7 +70,7 @@ def claude(*args):
     try:
         return core.run_claude(core.HOME, *args)
     except subprocess.TimeoutExpired:  # son message répéterait les arguments, parfois secrets
-        raise RuntimeError("pas de réponse de claude après 60 secondes") from None
+        raise RuntimeError(tr("pas de réponse de claude après 60 secondes")) from None
 
 
 def list_servers():
@@ -80,7 +81,7 @@ def list_plugins():
     out = claude("plugin", "list", "--json")
     m = re.search(r"^\[", out, re.M)  # le shell de login peut écrire avant
     if not m:
-        raise RuntimeError("réponse inattendue de claude plugin list")
+        raise RuntimeError(tr("réponse inattendue de claude plugin list"))
     return installed(json.JSONDecoder().raw_decode(out[m.start():])[0])
 
 
@@ -99,13 +100,13 @@ def update(ids):
     try:
         change("plugin", "marketplace", "update")  # sans cela, un catalogue ancien cache les nouvelles versions
     except Exception as e:
-        failed.append(f"catalogues : {e}")
+        failed.append(tr("catalogues : {err}", err=e))
     for pid in ids:
         try:
             if '"updateOutcome":"updated"' in change("plugin", "update", pid, "-s", "user", "--json"):
                 new.append(pid.partition("@")[0])
         except Exception as e:
-            failed.append(f"{pid.partition('@')[0]} : {e}")
+            failed.append(f"{pid.partition('@')[0]}{tr(' : ')}{e}")
     return new, failed
 
 
@@ -133,4 +134,4 @@ def server_args(name, target):
     try:
         return ["mcp", "add", "-s", "user", "--", name, *shlex.split(target)]
     except ValueError:
-        raise ValueError("un guillemet n'est pas fermé dans la commande") from None
+        raise ValueError(tr("un guillemet n'est pas fermé dans la commande")) from None

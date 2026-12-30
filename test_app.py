@@ -51,7 +51,7 @@ class Theme(unittest.TestCase):
             self.assertIs(theme.palette(unknown), theme.PALETTES[theme.DEFAULT])
 
     def test_two_light_themes(self):
-        self.assertEqual([n for n in theme.PALETTES if theme.is_light(n)], ["GitHub clair", "Catppuccin Latte"])
+        self.assertEqual([n for n in theme.PALETTES if theme.is_light(n)], ["GitHub Light", "Catppuccin Latte"])
 
     def test_glyphs_draw_in_every_theme(self):
         """Un tracé mal écrit, ou un nom sans couleur, échoue ici et pas à l'écran."""
