@@ -4,11 +4,14 @@ import glob
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
 import unicodedata
 from datetime import date, timedelta
+
+import system
 
 HOME = os.path.expanduser("~")
 CLAUDE = os.environ.get("CLAUDE_CONFIG_DIR") or f"{HOME}/.claude"
@@ -76,22 +79,6 @@ def save_config(key, value):
 
 
 # ── Sessions ─────────────────────────────────────────────────────────────────
-def _proc_start(pid):
-    try:
-        with open(f"/proc/{pid}/stat") as f:
-            return f.read().rsplit(")", 1)[1].split()[19]
-    except (OSError, IndexError):
-        return None
-
-
-def parent_pid(pid):
-    try:
-        with open(f"/proc/{pid}/stat") as f:
-            return int(f.read().rsplit(")", 1)[1].split()[1])
-    except (OSError, IndexError, ValueError):
-        return 0
-
-
 def live_sessions():
     """Sessions en cours, tous terminaux confondus. Ignore les fichiers d'un pid mort ou réutilisé."""
     out = []
@@ -99,10 +86,8 @@ def live_sessions():
         s = read_json(path)
         if not s or not s.get("sessionId"):
             continue
-        start = _proc_start(s.get("pid"))
-        if start is None or (s.get("procStart") and str(s["procStart"]) != start):
-            continue
-        out.append(s)
+        if system.alive(s):
+            out.append(s)
     return sorted(out, key=lambda s: s.get("startedAt", 0))
 
 
@@ -327,7 +312,8 @@ def usage_summary(today=None):
 
 
 def statusline_settings(**more):
-    cmd = f'/usr/bin/python3 "{os.path.abspath(__file__)}" statusline'
+    python = shlex.quote(sys.executable) if system.MAC else "/usr/bin/python3"
+    cmd = f"{python} statusline" if system.FROZEN else f'{python} "{os.path.abspath(__file__)}" statusline'
     return json.dumps({"statusLine": {"type": "command", "command": cmd}, **more})
 
 
@@ -422,17 +408,6 @@ def list_worktrees(repo):
     return out
 
 
-def busy_paths():
-    """Dossiers courants de tous les processus de l'utilisateur."""
-    out = set()
-    for p in glob.glob("/proc/[0-9]*/cwd"):
-        try:
-            out.add(os.readlink(p))
-        except OSError:
-            pass
-    return out
-
-
 def inside(path, parent):
     return path == parent or path.startswith(parent.rstrip("/") + "/")
 
@@ -457,7 +432,7 @@ def worktree_state(w, busy=None, merged=()):
     if n and not is_merged:
         blocks.append(f"{n} commit(s) non poussé(s)")
     real = os.path.realpath(p)
-    if any(inside(b, real) for b in (busy_paths() if busy is None else busy)):
+    if any(inside(b, real) for b in (system.cwds() if busy is None else busy)):
         blocks.append("utilisé par un processus")
     return {"age": int(git(p, "log", "-1", "--format=%ct").strip() or 0), "blocks": blocks, "merged": is_merged}
 

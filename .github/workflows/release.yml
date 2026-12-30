@@ -1,0 +1,27 @@
+name: release
+# Un tag v1.2.3 construit le .deb et le .dmg, puis publie la release. Lancé à la main : construit sans publier.
+on:
+  push:
+    tags: ["v*"]
+    branches: [feat/macos]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GTK and VTE
+        run: brew install --quiet gtk+3 vte3 pygobject3 adwaita-icon-theme
+      - name: Test
+        run: |
+          PY=$(brew --prefix)/bin/python3
+          $PY --version
+          $PY -m unittest
+      - name: Check the window
+        run: mkdir -p shots; $(brew --prefix)/bin/python3 mac/check.py shots/source.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: shots, path: shots}
