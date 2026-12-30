@@ -21,7 +21,7 @@ DEFAULTS = {
     "context_pct": 80,
     "context_tokens": 300_000,
     "font_scale": 1.0,
-    "palette": "Padam",  # couleurs du terminal, voir theme.PALETTES
+    "palette": "Padam",  # thème, voir theme.PALETTES
     "github": True,
     "templates": [],
     "story_repo": "",

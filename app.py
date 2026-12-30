@@ -66,9 +66,9 @@ class Window(Gtk.ApplicationWindow):
             ("Raccourcis", "f1", lambda: dialogs.shortcuts(self, self.commands)),
         ]
         self.keymap = {k: f for _, k, f in self.commands if k}
-        self.term_css = Gtk.CssProvider()
-        self.term_css.load_from_data(theme.term_css(self.cfg["palette"]).encode())
-        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.term_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.css = Gtk.CssProvider()
+        self.css.load_from_data(theme.apply(self.cfg["palette"]).encode())
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.build()
         self.connect("key-press-event", self.on_key)
         self.connect("delete-event", self.on_close)
@@ -1181,7 +1181,8 @@ class Window(Gtk.ApplicationWindow):
 
     def set_palette(self, name):
         self.set_cfg("palette", name)
-        self.term_css.load_from_data(theme.term_css(name).encode())
+        self.css.load_from_data(theme.apply(name).encode())
+        self.queue_draw()  # les emblèmes sont dessinés sans CSS
         for p in self.panes:
             p.set_palette(name)
 
@@ -1212,9 +1213,6 @@ def main():
         gtk = Gtk.Settings.get_default()
         gtk.set_property("gtk-application-prefer-dark-theme", True)
         gtk.set_property("gtk-decoration-layout", "close,minimize,maximize:")
-        css = Gtk.CssProvider()
-        css.load_from_data(theme.CSS.encode())
-        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         a.win = Window(a)
         a.win.present()
     app.connect("activate", activate)

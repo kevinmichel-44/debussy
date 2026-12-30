@@ -1,6 +1,6 @@
 """Couleurs, signes de statut et CSS. Jeu sombre du Padam Mobility Design System (docker-images/shared/design/tokens-app.css)."""
 
-T = {
+PADAM = {
     "bg": "#0b0f2a", "subtle": "#080b22", "card": "#12173a", "muted": "#171d44", "soft": "#17265a",
     "fg": "#eceef7", "mfg": "#a4aac8", "white": "#ffffff", "ink": "#1d1a3f",
     "border": "#252b52",  # séparateurs décoratifs seulement
@@ -8,11 +8,12 @@ T = {
     "select": "#0c5bd8",  # fond d'un texte sélectionné
     "ring": "#40c5ee", "link": "#90e5ff", "ok": "#3cd37c", "warn": "#fcbc06", "danger": "#ff8fa9",
 }
+T = dict(PADAM)  # couleurs en cours, remplacées par apply()
 SURFACES = ("bg", "subtle", "card", "muted", "soft")
-# Couleurs du terminal seul : (fond, texte, curseur, les 16 couleurs ANSI). Le reste de la fenêtre garde le jeu Padam.
+# Thèmes : (fond, texte, curseur, les 16 couleurs ANSI). colors() en tire les couleurs du reste de la fenêtre.
 # Deux écarts avec les originaux, illisibles sur leur fond : le bleu d'iTerm et le gris de Solarized.
 PALETTES = {name: (bg, fg, cursor, ansi.split()) for name, bg, fg, cursor, ansi in (
-    ("Padam", T["bg"], T["fg"], T["ring"],
+    ("Padam", PADAM["bg"], PADAM["fg"], PADAM["ring"],
      "#171d44 #ff8fa9 #3cd37c #fcbc06 #5b9bff #c4a5ff #40c5ee #d5d9ec "
      "#7d86b5 #ffb3c4 #7ee5a8 #ffde77 #8fbcff #dcc8ff #90e5ff #ffffff"),
     ("iTerm", "#000000", "#c7c7c7", "#c7c7c7",
@@ -82,6 +83,42 @@ def contrast(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
+def mix(a, b, part):
+    """a, avec une part de b entre 0 et 1."""
+    return "#" + "".join(f"{round(int(a[i:i + 2], 16) * (1 - part) + int(b[i:i + 2], 16) * part):02x}" for i in (1, 3, 5))
+
+
+def shift(colour, toward, backs, ratio):
+    """colour, poussée vers toward juste assez pour se lire sur chaque fond."""
+    for step in range(21):
+        c = mix(colour, toward, step / 20)
+        if all(contrast(c, b) >= ratio for b in backs):
+            return c
+    return toward
+
+
+def colors(name):
+    """Couleurs de la fenêtre pour un thème. Padam garde les siennes, les autres se déduisent du terminal."""
+    bg, fg, _, ansi = palette(name)
+    if palette(name) is PALETTES["Padam"]:
+        return dict(PADAM)
+    white, black, accent = "#ffffff", "#000000", ansi[4]
+    c = {"bg": bg, "subtle": mix(bg, black, 0.2), "card": mix(bg, fg, 0.05), "muted": mix(bg, fg, 0.1),
+         "soft": mix(bg, accent, 0.22), "white": white, "ink": mix(bg, black, 0.5), "border": mix(bg, fg, 0.16),
+         "primary": shift(accent, white, [bg], 3), "select": shift(accent, black, [white], 4.5)}
+    backs = [c[s] for s in SURFACES]
+    for token, colour in (("fg", fg), ("mfg", mix(fg, bg, 0.3)), ("ring", ansi[6]), ("link", ansi[14]), ("ok", ansi[2]),
+                          ("warn", ansi[3]), ("danger", ansi[9])):
+        c[token] = shift(colour, white, backs, 4.5)
+    return c
+
+
+def apply(name):
+    """Change les couleurs en cours et rend le CSS qui va avec."""
+    T.update(colors(name))
+    return CSS % T
+
+
 CSS = """
 window, dialog, .dialog-vbox, .page { background: %(bg)s; color: %(fg)s; }
 * { outline: 2px solid transparent; outline-offset: -2px; }
@@ -149,6 +186,7 @@ check { background: %(card)s; border: 1px solid %(mfg)s; box-shadow: none; color
 check:checked { background: %(select)s; border-color: %(link)s; }
 notebook, notebook stack { background: %(bg)s; }
 paned > separator { background: %(border)s; background-image: none; min-width: 1px; min-height: 1px; padding: 0; margin: 0; }
+.term { background: %(bg)s; }
 .split .term { opacity: 0.6; } .split .term.active { opacity: 1; }
 scrollbar, scrollbar trough { background: transparent; border: none; }
 scrollbar slider { background: alpha(%(mfg)s, 0.5); border: 3px solid transparent; border-radius: 8px;
@@ -164,9 +202,4 @@ levelbar.warn block.filled { background: %(warn)s; } levelbar.danger block.fille
 .toast { background: %(card)s; border-top: 2px solid %(ok)s; padding: 8px 16px; }
 .toast.error { border-color: %(danger)s; }
 menu { background: %(card)s; color: %(fg)s; }
-""" % T
-
-
-def term_css(name):
-    """La marge autour du texte suit le fond du terminal."""
-    return f".term {{ background: {palette(name)[0]}; }}"
+"""
