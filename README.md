@@ -7,10 +7,20 @@ Python système + GTK 3 + VTE (le moteur de gnome-terminal). Pas d'Electron, pas
 
 ## Installer
 
+Sur Ubuntu ou Debian, télécharge le `.deb` de la [dernière version](https://github.com/kevinmichel-44/cc-home/releases/latest), puis :
+
+```bash
+sudo apt install ./cc-home_*_all.deb   # désinstaller : sudo apt remove cc-home
+```
+
+Depuis les sources :
+
 ```bash
 ./install.sh              # crée ~/.local/bin/cc-home et l'entrée de menu
-./install.sh --uninstall
+./install.sh --uninstall  # à lancer avant d'installer le .deb : les sources passent devant le paquet
 ```
+
+`./package.sh 1.0.0` construit le `.deb` dans `dist/`.
 
 ## Utiliser
 
@@ -30,6 +40,8 @@ Python système + GTK 3 + VTE (le moteur de gnome-terminal). Pas d'Electron, pas
 
 ## Limites
 
+- L'application est faite pour Linux. Les boutons de fenêtre sont ceux du bureau. Le style macOS est prêt, mais l'application
+  lit `/proc` et ne marche pas encore sur Mac.
 - Extensions montre ce qui vaut pour toi partout. Un plugin réglé dans un projet garde le réglage de ce projet.
 - Une session ouverte dans un autre terminal est visible, mais pas ouvrable ici. Il faut la quitter, puis la reprendre.
 - Le coût est une estimation de Claude Code. Il n'est relevé que pour les sessions lancées depuis cc-home.
