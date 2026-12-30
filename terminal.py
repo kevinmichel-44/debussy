@@ -14,7 +14,8 @@ SHELL = os.environ.get("SHELL") or "/bin/bash"
 
 
 class Pane(Gtk.Box):
-    """Un terminal : shell (args = None), session Claude (options), ou session d'arrière-plan (["attach", id])."""
+    """Un terminal : shell (args = None), session Claude (options), ou session d'arrière-plan (["attach", id]),
+    ou commande claude (["mcp", …])."""
 
     def __init__(self, win, cwd, args=None, sid="", title=""):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
@@ -68,7 +69,7 @@ class Pane(Gtk.Box):
         if self.args is None:
             argv = [SHELL]
         else:
-            opts = [] if self.attached else ["--settings", core.statusline_settings()]
+            opts = [] if self.attached or self.tool else ["--settings", core.statusline_settings()]
             argv = core.claude_argv(*opts, *self.args)
             env = ["CC_HOME_RESUMED=1"] if "--resume" in self.args else []
         cwd = self.cwd if os.path.isdir(self.cwd) else core.HOME
@@ -87,9 +88,11 @@ class Pane(Gtk.Box):
         if self.args is None:
             self.win.close_pane(self, ask=False)
             return
-        what = "Session détachée ou arrêtée" if self.attached else "Session terminée"
+        what = "Session détachée ou arrêtée" if self.attached else "Commande terminée" if self.tool else "Session terminée"
         hint = "Entrée pour la reprendre, " if self.sid or self.attached else "Entrée pour relancer, "
         self.term.feed(f"\r\n\x1b[2m── {what}. {hint}Ctrl+Maj+W pour fermer. ──\x1b[0m\r\n".encode())
+        if self.tool:
+            self.win.extensions.load_servers()
         self.win.refresh()
 
     def on_key(self, _, ev):
@@ -136,6 +139,10 @@ class Pane(Gtk.Box):
             self.term.search_set_regex(Vte.Regex.new_for_search(GLib.Regex.escape_string(text, -1), -1, 0x00000400 | 0x8), 0)
             self.term.search_set_wrap_around(True)
             self.term.search_find_previous()
+
+    @property
+    def tool(self):
+        return bool(self.args) and self.args[0] == "mcp"
 
     @property
     def attached(self):

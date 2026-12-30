@@ -184,6 +184,13 @@ entry.error { border-color: %(danger)s; }
 spinbutton button { border: none; border-radius: 0; }
 check { background: %(card)s; border: 1px solid %(mfg)s; box-shadow: none; color: %(white)s; }
 check:checked { background: %(select)s; border-color: %(link)s; }
+stackswitcher button { margin: 0; }
+stackswitcher button:checked { background: %(soft)s; border-color: %(ring)s; }
+switch { background: %(muted)s; border: 1px solid %(mfg)s; border-radius: 12px; color: transparent; box-shadow: none; }
+switch:checked { background: %(select)s; border-color: %(link)s; }
+switch slider { background: %(fg)s; border: none; border-radius: 50%%; box-shadow: none; min-width: 18px; min-height: 18px; }
+switch:disabled { opacity: 0.5; }
+switch image { color: transparent; }
 notebook, notebook stack { background: %(bg)s; }
 paned > separator { background: %(border)s; background-image: none; min-width: 1px; min-height: 1px; padding: 0; margin: 0; }
 .term { background: %(bg)s; }

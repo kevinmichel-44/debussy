@@ -7,6 +7,8 @@ context: |
   Colours: dark set of the Padam Mobility Design System.
   Hard constraints:
   - Never write in ~/.claude. Session files and transcripts are read-only inputs.
+    Plugins and MCP servers change only through a `claude` command, after a user action.
   - Never force a worktree removal.
-  - No network call from cc-home, except read-only `gh` calls that the user can turn off. Never store a token.
+  - No network call from cc-home, except read-only `gh` calls that the user can turn off, and the `claude` commands of the
+    Extensions page. Never store a token.
   Write in English, plain style: short sentences, active voice, one meaning per word.
