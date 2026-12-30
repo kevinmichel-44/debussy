@@ -14,6 +14,7 @@ Python système + GTK 3 + VTE (le moteur de gnome-terminal). Pas d'Electron, pas
 ## Utiliser
 
 - **Ctrl+Maj+P** trouve tout : commandes, sessions en cours ou passées, worktrees.
+- **Alt+1 à 9** ouvre l'onglet de ce rang. **Ctrl+Maj+B** masque la barre latérale.
 - **F1** affiche tous les raccourcis. **Ctrl+Maj+J** ouvre la prochaine session à traiter.
 - **À traiter** liste les sessions qui attendent une réponse et l'état de tes PR.
 - **Nouvelle session** accepte une story (`sc-123` ou URL) et des modèles enregistrés, avec des champs `{nom}`.

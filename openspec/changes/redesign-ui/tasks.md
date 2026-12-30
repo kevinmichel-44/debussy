@@ -9,6 +9,8 @@
 - [x] 2.2 Grouped two-line session list with a stable focus
 - [x] 2.3 Home page and settings dialog
 
+- [x] 2.4 macOS window: sidebar, full-width tabs, dimmed panes, status bar
+
 ## 3. Keyboard and feedback
 
 - [x] 3.1 Command palette and shortcut sheet

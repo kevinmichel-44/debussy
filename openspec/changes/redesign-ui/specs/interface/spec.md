@@ -24,12 +24,33 @@ when the order changes.
 
 ### Requirement: Separate pages from terminals
 
-Pages SHALL be reached from a fixed navigation that marks the current page. Tabs SHALL hold terminals only.
+Pages SHALL be reached from the top of the sidebar, which marks the current page. Tabs SHALL hold terminals only.
 
 #### Scenario: Many terminals
 
 - **WHEN** 15 terminals are open
-- **THEN** every page is still visible in the navigation
+- **THEN** every page is still visible in the sidebar
+
+#### Scenario: Hidden sidebar
+
+- **WHEN** the user hides the sidebar and a session needs an answer
+- **THEN** the status bar shows the number of sessions to handle, and each page is still reached by its shortcut
+
+### Requirement: Follow the window habits of macOS
+
+The window buttons SHALL be on the left. Tabs SHALL share the width of the bar, and Alt+1 to 9 SHALL open the tab of that rank.
+The tab bar SHALL hide when only one tab is open. In a split tab, the panes without focus SHALL be dimmed. A bar at the bottom
+SHALL show the folder, status, model and context of the current pane.
+
+#### Scenario: Only one tab
+
+- **WHEN** one terminal is open
+- **THEN** no tab bar shows, the title bar names the terminal and the status bar shows its status
+
+#### Scenario: No tab of that rank
+
+- **WHEN** two tabs are open and the user presses Alt+5
+- **THEN** the program in the terminal receives the keys
 
 ### Requirement: Reach every action by keyboard
 

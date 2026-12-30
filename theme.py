@@ -53,12 +53,30 @@ window, dialog, .dialog-vbox, .page { background: %(bg)s; color: %(fg)s; }
 * { outline: 2px solid transparent; outline-offset: -2px; }
 *:focus { outline-color: %(ring)s; }
 selection, entry selection { background: %(select)s; color: %(white)s; }
-headerbar { background: %(subtle)s; color: %(fg)s; border-bottom: 1px solid %(border)s; box-shadow: none; padding: 0 8px; }
-.rail { background: %(subtle)s; border-right: 1px solid %(border)s; padding: 8px 4px; }
-.rail button { background: transparent; border: none; color: %(mfg)s; padding: 8px 4px; }
-.rail button:hover { background: %(muted)s; color: %(fg)s; }
-.rail button:checked { background: %(soft)s; color: %(fg)s; box-shadow: inset 3px 0 %(primary)s; }
-.rail label { font-size: 0.82em; }
+decoration, window.csd, dialog.csd, .csd .dialog-vbox { border-radius: 10px; }
+.csd .status { border-radius: 0 0 10px 10px; }
+.maximized decoration, .fullscreen decoration, .tiled decoration, window.maximized, window.fullscreen, window.tiled,
+.maximized .status, .fullscreen .status, .tiled .status { border-radius: 0; }
+headerbar { background: %(subtle)s; color: %(fg)s; border: none; border-bottom: 1px solid %(border)s;
+  border-radius: 10px 10px 0 0; box-shadow: none; padding: 0 8px; min-height: 38px; }
+.maximized headerbar, .fullscreen headerbar, .tiled headerbar { border-radius: 0; }
+headerbar .title { font-weight: 600; }
+headerbar:backdrop .title { color: %(mfg)s; }
+/* Boutons de fenêtre ronds, à gauche. Le signe apparaît au survol. */
+headerbar button.titlebutton { background: none; border: none; box-shadow: none; color: transparent;
+  min-width: 14px; min-height: 14px; padding: 5px 3px; margin: 0; }
+headerbar button.titlebutton image { border-radius: 50%%; padding: 0; min-width: 14px; min-height: 14px;
+  -gtk-icon-transform: scale(0.7); }
+headerbar button.titlebutton.close image { background: %(danger)s; }
+headerbar button.titlebutton.minimize image { background: %(warn)s; }
+headerbar button.titlebutton.maximize image { background: %(ok)s; }
+headerbar button.titlebutton:backdrop:not(:hover) image { background: %(border)s; }
+headerbar button.titlebutton:hover, headerbar button.titlebutton:focus { color: %(ink)s; }
+.pages { padding: 8px; }
+.pages button { background: transparent; border: none; color: %(fg)s; padding: 4px 8px; font-weight: 400; }
+.pages button:hover { background: %(muted)s; }
+.pages button:checked { background: %(soft)s; }
+.pages button image { color: %(ring)s; }
 .side { background: %(subtle)s; }
 list, row { background: transparent; color: %(fg)s; }
 row { border-radius: 6px; margin: 1px 8px; padding: 6px 8px; }
@@ -92,11 +110,23 @@ spinbutton button { border: none; border-radius: 0; }
 check { background: %(card)s; border: 1px solid %(mfg)s; box-shadow: none; color: %(white)s; }
 check:checked { background: %(select)s; border-color: %(link)s; }
 notebook, notebook stack { background: %(bg)s; }
-notebook header { background: %(subtle)s; border-color: %(border)s; }
-notebook tab { background: transparent; color: %(mfg)s; padding: 4px 8px; border: none; }
-notebook tab:checked { background: %(bg)s; color: %(fg)s; box-shadow: inset 0 -2px %(primary)s; }
+notebook header { background: %(subtle)s; border-color: %(border)s; padding: 0; }
+notebook header tabs { margin: 0; }
+notebook tab { background: transparent; color: %(mfg)s; padding: 2px 8px; margin: 0; min-height: 0; border: none;
+  border-right: 1px solid %(border)s; border-radius: 0; }
+notebook tab:hover { background: %(muted)s; }
+notebook tab:checked { background: %(bg)s; color: %(fg)s; box-shadow: inset 0 2px %(primary)s; }
+notebook tab button { opacity: 0; padding: 0 4px; }
+notebook tab:hover button, notebook tab button:focus { opacity: 1; }
 paned > separator { background: %(border)s; background-image: none; min-width: 1px; min-height: 1px; padding: 0; margin: 0; }
-.term { border: 1px solid transparent; } .term.active { border-color: %(primary)s; }
+.term { background: %(bg)s; }
+.split .term { opacity: 0.6; } .split .term.active { opacity: 1; }
+scrollbar, scrollbar trough { background: transparent; border: none; }
+scrollbar slider { background: alpha(%(mfg)s, 0.5); border: 3px solid transparent; border-radius: 8px;
+  background-clip: padding-box;
+  min-width: 5px; min-height: 32px; }
+scrollbar slider:hover { background: %(mfg)s; }
+.status { background: %(subtle)s; border-top: 1px solid %(border)s; padding: 4px 12px; }
 levelbar trough { background: %(muted)s; border: none; border-radius: 3px; padding: 0; }
 levelbar block { border: none; border-radius: 3px; min-height: 6px; }
 levelbar block.filled { background: %(primary)s; } levelbar block.empty { background: transparent; }
