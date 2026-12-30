@@ -1,5 +1,6 @@
 """Petites briques GTK partagées par les pages."""
 import os
+import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -11,6 +12,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 import core  # noqa: E402
+import system  # noqa: E402
 import theme  # noqa: E402
 
 POOL = ThreadPoolExecutor(4)
@@ -164,6 +166,13 @@ def background(work, done):
             print(f"cc-home: {ex!r}", file=sys.stderr)
         GLib.idle_add(finish, r, e)
     POOL.submit(run)
+
+
+def open_url(win, url):
+    if system.MAC:
+        subprocess.Popen(["open", url])
+    else:
+        Gtk.show_uri_on_window(win, url, Gdk.CURRENT_TIME)
 
 
 def level(pct):

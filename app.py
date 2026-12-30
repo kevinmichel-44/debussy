@@ -15,12 +15,13 @@ import core  # noqa: E402
 import dialogs  # noqa: E402
 import prs  # noqa: E402
 import search  # noqa: E402
+import system  # noqa: E402
 import theme  # noqa: E402
 from emblem import Emblem  # noqa: E402
 from extensions import Extensions  # noqa: E402
 from terminal import SHELL, Pane  # noqa: E402
 from widgets import (List, add_classes, ago, background, basename, box, button, clock, duration, icon, label, level,  # noqa: E402
-                     row, scrolled, set_class, short_age, size, spread, status_icon, tilde, usd)
+                     open_url, row, scrolled, set_class, short_age, size, spread, status_icon, tilde, usd)
 
 APP_ID = "io.github.cc_home"
 PAGES = (("queue", "À traiter", "view-list-bullet-symbolic"), ("home", "Accueil", "user-home-symbolic"),
@@ -29,13 +30,25 @@ PAGES = (("queue", "À traiter", "view-list-bullet-symbolic"), ("home", "Accueil
          ("terminals", "Terminaux", "utilities-terminal-symbolic"))
 
 
+# Touches 1 à 9, et leur modificateur. Sur Mac, Option sert à écrire des signes comme { ou [.
+DIGITS = (18, 19, 20, 21, 23, 22, 26, 28, 25) if system.MAC else tuple(range(10, 19))
+LINE_MASK = Gdk.ModifierType.MOD2_MASK if system.MAC else Gdk.ModifierType.MOD1_MASK
+
+
 class Window(Gtk.ApplicationWindow):
     MAX_JOBS = 6  # jobs détaillés par PR
 
     def __init__(self, app):
-        super().__init__(application=app, title="cc-home", default_width=1400, default_height=880)
+        super().__init__(application=app, title="cc-home")
+        screen = Gdk.Display.get_default()
+        area = self.area = (screen.get_primary_monitor() or screen.get_monitor(0)).get_workarea()
+        self.set_default_size(min(1400, area.width), min(880, area.height - 40))  # 40 : barre de titre
+        if system.MAC:  # sinon la barre de titre passe sous la barre de menus
+            self.placing = self.connect("map-event", lambda *_: GLib.idle_add(self.place) and False)
         self.cfg = core.load_config()
-        self.font = Gio.Settings.new("org.gnome.desktop.interface").get_string("monospace-font-name")
+        self.font = "Menlo 13"
+        if not system.MAC:
+            self.font = Gio.Settings.new("org.gnome.desktop.interface").get_string("monospace-font-name")
         self.panes, self.active, self.live, self.usage, self.recent_all = [], None, [], None, []
         self.infos, self.side_sig, self.refreshing, self.alerted = {}, None, False, set()
         self.previous = core.read_json(f"{core.STATE}/open.json", []) or []
@@ -83,6 +96,20 @@ class Window(Gtk.ApplicationWindow):
         GLib.timeout_add_seconds(2, lambda: self.refresh() or True)
         GLib.timeout_add_seconds(60, lambda: self.load_recent() or True)
         GLib.timeout_add_seconds(1, self.tick_clocks)
+
+    def frame(self):
+        """Position à l'écran de la fenêtre visible, sans son ombre."""
+        _, x, y = self.get_window().get_origin()
+        head, foot = self.get_titlebar().get_allocation(), self.get_child().get_allocation()
+        return x + head.x, y + head.y, head.width, foot.y + foot.height - head.y
+
+    def place(self):
+        """Centre la fenêtre dans la zone libre, à l'ouverture seulement."""
+        self.disconnect(self.placing)
+        area, (x, y, w, h) = self.area, self.frame()
+        px, py = self.get_position()
+        self.move(px + area.x + max(0, area.width - w) // 2 - x, py + area.y + max(0, area.height - h) // 2 - y)
+        return False
 
     def keys(self, command):
         return dialogs.keys_label(next(k for t, k, _ in self.commands if t == command))
@@ -458,7 +485,7 @@ class Window(Gtk.ApplicationWindow):
         if len(pr["jobs"]) > self.MAX_JOBS:
             text.pack_start(label(f"et {len(pr['jobs']) - self.MAX_JOBS} autre(s) job(s)", "dim"), False, False, 0)
         r = row(box(False, 12, icon(ic, color)), sid=pr["url"],
-                action=lambda: Gtk.show_uri_on_window(self, pr["url"], Gdk.CURRENT_TIME))
+                action=lambda: open_url(self, pr["url"]))
         r.get_child().pack_start(text, True, True, 0)
         r.set_tooltip_text(f"Ouvrir {pr['url']}")
         return r
@@ -472,7 +499,7 @@ class Window(Gtk.ApplicationWindow):
         b = Gtk.Button(sensitive=job["url"].startswith("https://"))
         b.add(spread(box(False, 8, icon(ic, color), label(job["name"])), side))
         b.set_tooltip_text(f"{word} : ouvrir le journal de {job['name']}")
-        b.connect("clicked", lambda *_: Gtk.show_uri_on_window(self, job["url"], Gdk.CURRENT_TIME))
+        b.connect("clicked", lambda *_: open_url(self, job["url"]))
         return add_classes(b, "flat", "job")
 
     # ── Worktrees ────────────────────────────────────────────────────────────
@@ -541,7 +568,7 @@ class Window(Gtk.ApplicationWindow):
                     merged = prs.merged_heads(core.git(repo, "remote", "get-url", "origin"), [w["head"] for w in wts])
                 except Exception as e:  # sans GitHub, les commits non poussés bloquent, comme avant
                     print(f"cc-home: {repo}: {e}", file=sys.stderr)
-            return wts, core.busy_paths(), merged
+            return wts, system.cwds(), merged
 
         def listed(res, err):
             if gen != self.wt_gen:
@@ -790,10 +817,7 @@ class Window(Gtk.ApplicationWindow):
             parent.pack_start(new, True, True, 0)
 
     def pane_cwd(self, pane):
-        try:
-            return os.readlink(f"/proc/{pane.pid}/cwd")
-        except OSError:
-            return pane.cwd
+        return system.cwd(pane.pid) or pane.cwd
 
     def cwd(self):
         return self.pane_cwd(self.current()) if self.current() else core.HOME
@@ -929,7 +953,7 @@ class Window(Gtk.ApplicationWindow):
         for s in self.live:
             pid = s["pid"]
             while pid > 1 and pid not in by_pid:
-                pid = core.parent_pid(pid)
+                pid = system.parent_pid(pid)
             pane = by_job.get(s.get("jobId")) or by_pid.get(pid)
             s["pane"], s["state"] = None, s.get("status") or ""
             if not pane or pane in seen:
@@ -949,6 +973,8 @@ class Window(Gtk.ApplicationWindow):
                     p.sid = ""
 
     def notify_user(self, key, title, body):
+        if system.MAC:
+            return system.notify(title, body)
         n = Gio.Notification.new(title)
         n.set_body(body)
         self.get_application().send_notification(key, n)
@@ -1140,21 +1166,30 @@ class Window(Gtk.ApplicationWindow):
 
     # ── Clavier ──────────────────────────────────────────────────────────────
     def on_key(self, _, ev):
+        if ev.state & LINE_MASK and self.on_line(ev):
+            return True
         if ev.state & Gdk.ModifierType.MOD1_MASK:
-            return self.on_alt(ev)
+            return False
         key = (Gdk.keyval_name(Gdk.keyval_to_lower(ev.keyval)) or "").lower()
         key = {"equal": "plus", "kp_add": "plus", "kp_subtract": "minus", "prior": "page_up", "next": "page_down"}.get(key, key)
         ctrl, shift = ev.state & Gdk.ModifierType.CONTROL_MASK, ev.state & Gdk.ModifierType.SHIFT_MASK
+        if system.MAC and ev.state & LINE_MASK:  # Cmd vaut Ctrl+Maj
+            if isinstance(self.get_focus(), (Gtk.Entry, Gtk.TextView)) and key in "acvxz":
+                return False
+            ctrl = shift = True
+            key = {"comma": "s", "q": "quit"}.get(key, key)
+            if key == "quit":
+                self.close()
         if key in ("plus", "minus"):
             shift = False  # selon le clavier, + demande Maj
         act = self.keymap.get("+".join([*(["ctrl"] if ctrl else []), *(["shift"] if shift else []), key]))
         if act:
             act()
-        return bool(act)
+        return bool(act) or bool(system.MAC and ev.state & LINE_MASK)  # le terminal écrirait la lettre
 
-    def on_alt(self, ev):
-        """Alt+1 à 9 : ligne de ce rang dans la liste. Lu par la position de la touche : en AZERTY, un chiffre demande Maj."""
-        n = ev.hardware_keycode - 10
+    def on_line(self, ev):
+        """Alt (ou Cmd) + 1 à 9 : ligne de ce rang dans la liste. Lu par la position : en AZERTY, un chiffre demande Maj."""
+        n = DIGITS.index(ev.hardware_keycode) if ev.hardware_keycode in DIGITS else -1
         extra = ev.state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)
         rows = [r for r in self.side.get_children() if r.action]
         if extra or not 0 <= n < min(9, len(rows)):
@@ -1205,6 +1240,7 @@ class Window(Gtk.ApplicationWindow):
 
 
 def main():
+    system.prepare()
     if os.environ.get("CLAUDECODE"):  # lancé depuis une session Claude : ne pas transmettre son identité aux nouvelles
         for k in [k for k in os.environ if k.startswith(("CLAUDE_CODE_", "CLAUDE_PID", "CLAUDE_EFFORT")) or k == "CLAUDECODE"]:
             del os.environ[k]
@@ -1219,10 +1255,15 @@ def main():
             return a.get_active_window().present()
         gtk = Gtk.Settings.get_default()
         gtk.set_property("gtk-application-prefer-dark-theme", True)
-        if sys.platform == "darwin":  # ailleurs, les boutons de fenêtre sont ceux du bureau
+        if system.MAC:  # ailleurs, les boutons de fenêtre sont ceux du bureau
             gtk.set_property("gtk-decoration-layout", "close,minimize,maximize:")
         a.win = Window(a)
+        if system.MAC:  # « Quitter » dans la barre de menus et le Dock
+            leave = Gio.SimpleAction.new("quit", None)
+            leave.connect("activate", lambda *_: a.win.close())
+            a.add_action(leave)
         a.win.present()
+        system.clean()
     app.connect("activate", activate)
     return app.run([])
 

@@ -10,6 +10,7 @@ from unittest import mock
 T = tempfile.mkdtemp()
 os.environ.update(CLAUDE_CONFIG_DIR=f"{T}/claude", CC_HOME_STATE=f"{T}/state", CC_HOME_CONFIG=f"{T}/c.json")
 import core
+import system
 if not core.STATE.startswith(T):
     raise RuntimeError("core est déjà chargé avec les vraies données : importer test_core en premier")
 
@@ -115,8 +116,9 @@ class Sessions(unittest.TestCase):
     def test_live_ignores_dead_and_reused(self):
         d = f"{T}/claude/sessions"; os.makedirs(d, exist_ok=True)
         me = os.getpid()
-        for n, pid, start in (("ok", me, core._proc_start(me)), ("reused", me, "1"), ("dead", 2**22 + 5, "1")):
-            core.write_json(f"{d}/{n}.json", {"pid": pid, "procStart": start, "sessionId": n})
+        start = "" if system.MAC else system._stat(me)[19]
+        for n, pid, start, at in (("ok", me, start, time.time()), ("reused", me, "1", 1), ("dead", 2**22 + 5, "1", 1)):
+            core.write_json(f"{d}/{n}.json", {"pid": pid, "procStart": start, "startedAt": at * 1000, "sessionId": n})
         self.assertEqual([s["sessionId"] for s in core.live_sessions()], ["ok"])
 
     def test_model_names(self):

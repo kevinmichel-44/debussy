@@ -4,6 +4,7 @@ import os
 from gi.repository import Gdk, Gtk
 
 import core
+import system
 import theme
 from widgets import List, add_classes, basename, box, button, label, row, scrolled, spread, status_icon, tilde
 
@@ -332,7 +333,9 @@ def settings(win):
 
 
 def keys_label(keys):
-    names = {"ctrl": "Ctrl", "shift": "Maj", "page_up": "PgPréc", "page_down": "PgSuiv", "plus": "+", "minus": "-"}
+    if system.MAC and keys.startswith("ctrl+shift+") and keys != "ctrl+shift+h":  # Cmd+H masque l'application
+        keys = keys.replace("ctrl+shift", "cmd")
+    names = {"cmd": "Cmd", "ctrl": "Ctrl", "shift": "Maj", "page_up": "PgPréc", "page_down": "PgSuiv", "plus": "+", "minus": "-"}
     return "+".join(names.get(k, k.upper()) for k in keys.split("+"))
 
 
@@ -340,7 +343,8 @@ def shortcuts(win, commands):
     d = dialog(win, "Raccourcis", width=460)
     g = Gtk.Grid(row_spacing=6, column_spacing=24, border_width=8)
     items = [(c[0], keys_label(c[1])) for c in commands if c[1]]
-    items += [("Ligne 1 à 9 de la liste", "Alt+1 à 9"), ("Ouvrir un lien", "Ctrl+clic")]
+    items += [("Ligne 1 à 9 de la liste", f"{'Cmd' if system.MAC else 'Alt'}+1 à 9"),
+              ("Ouvrir un lien", f"{'Cmd' if system.MAC else 'Ctrl'}+clic")]
     for i, (text, keys) in enumerate(items):
         g.attach(label(text), 0, i, 1, 1)
         g.attach(add_classes(Gtk.Label(label=keys, halign=Gtk.Align.START), "key"), 1, i, 1, 1)

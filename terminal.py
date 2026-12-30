@@ -7,9 +7,11 @@ gi.require_version("Vte", "2.91")
 from gi.repository import Gdk, GLib, Gtk, Pango, Vte  # noqa: E402
 
 import core  # noqa: E402
+import system  # noqa: E402
 from theme import T, palette  # noqa: E402
-from widgets import add_classes, box, rgba  # noqa: E402
+from widgets import add_classes, box, open_url, rgba  # noqa: E402
 
+LINK_MASK = Gdk.ModifierType.MOD2_MASK if system.MAC else Gdk.ModifierType.CONTROL_MASK  # Cmd+clic sur Mac
 SHELL = os.environ.get("SHELL") or "/bin/bash"
 
 
@@ -67,7 +69,7 @@ class Pane(Gtk.Box):
             self.args = self.args[:self.args.index("--")]  # une relance ne renvoie pas le premier message
         self.launched = True
         if self.args is None:
-            argv = [SHELL]
+            argv = [SHELL, "-l"] if system.MAC else [SHELL]  # comme Terminal : le PATH vient de .zprofile
         else:
             opts = [] if self.attached or self.tool else ["--settings", core.statusline_settings()]
             argv = core.claude_argv(*opts, *self.args)
@@ -90,7 +92,7 @@ class Pane(Gtk.Box):
             return
         what = "Session détachée ou arrêtée" if self.attached else "Commande terminée" if self.tool else "Session terminée"
         hint = "Entrée pour la reprendre, " if self.sid or self.attached else "Entrée pour relancer, "
-        self.term.feed(f"\r\n\x1b[2m── {what}. {hint}Ctrl+Maj+W pour fermer. ──\x1b[0m\r\n".encode())
+        self.term.feed(f"\r\n\x1b[2m── {what}. {hint}{"Cmd" if system.MAC else "Ctrl+Maj"}+W pour fermer. ──\x1b[0m\r\n".encode())
         if self.tool:
             self.win.extensions.load_servers()
         self.win.refresh()
@@ -104,10 +106,10 @@ class Pane(Gtk.Box):
         return False
 
     def on_click(self, t, ev):
-        if ev.button == 1 and ev.state & Gdk.ModifierType.CONTROL_MASK:
+        if ev.button == 1 and ev.state & LINK_MASK:
             url = t.hyperlink_check_event(ev) or t.match_check_event(ev)[0]
             if url and url.startswith(("http://", "https://")):
-                Gtk.show_uri_on_window(self.win, url, ev.time)
+                open_url(self.win, url)
                 return True
         if ev.button == 3:
             m = Gtk.Menu(attach_widget=t)

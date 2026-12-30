@@ -1,8 +1,8 @@
 schema: spec-driven
 
 context: |
-  cc-home is a light desktop terminal that manages Claude Code sessions on one Linux workstation.
-  Stack: system Python 3, GTK 3, VTE 2.91. No pip package, no daemon.
+  cc-home is a light desktop terminal that manages Claude Code sessions on one workstation, Linux or macOS.
+  Stack: Python 3, GTK 3, VTE 2.91. No pip package at run time, no daemon. system.py holds what differs between systems.
   core.py holds the data layer and is tested. app.py holds the interface. The interface is in French.
   Colours: dark set of the Padam Mobility Design System.
   Hard constraints:

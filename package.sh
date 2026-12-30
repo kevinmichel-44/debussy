@@ -7,7 +7,7 @@ root=$(mktemp -d)
 trap 'rm -rf "$root"' EXIT
 chmod 755 "$root"
 app="$root/usr/share/cc-home"
-for f in *.py; do [[ $f == test_* ]] || install -Dm644 "$f" "$app/$f"; done
+for f in *.py; do [[ $f == test_* ]] || [[ $f == main.py ]] || install -Dm644 "$f" "$app/$f"; done
 install -Dm644 icons/logo.png "$app/icons/logo.png"
 install -Dm644 README.md "$root/usr/share/doc/cc-home/README.md"
 for n in 48 128 512; do install -Dm644 "icons/$n.png" "$root/usr/share/icons/hicolor/${n}x$n/apps/io.github.cc_home.png"; done

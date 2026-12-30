@@ -7,20 +7,20 @@ Python système + GTK 3 + VTE (le moteur de gnome-terminal). Pas d'Electron, pas
 
 ## Installer
 
-Sur Ubuntu ou Debian, télécharge le `.deb` de la [dernière version](https://github.com/kevinmichel-44/cc-home/releases/latest), puis :
+Télécharge la [dernière version](https://github.com/kevinmichel-44/cc-home/releases/latest).
 
-```bash
-sudo apt install ./cc-home_*_all.deb   # désinstaller : sudo apt remove cc-home
-```
+- **Mac** (puce Apple, macOS 15 ou plus récent) : ouvre le `.dmg` et glisse cc-home dans Applications. L'application n'est pas
+  signée par un compte Apple. Autorise-la une fois : `xattr -dr com.apple.quarantine /Applications/cc-home.app`.
+- **Ubuntu, Debian** : `sudo apt install ./cc-home_*_all.deb`. Pour désinstaller : `sudo apt remove cc-home`.
 
-Depuis les sources :
+Depuis les sources, sur Linux :
 
 ```bash
 ./install.sh              # crée ~/.local/bin/cc-home et l'entrée de menu
 ./install.sh --uninstall  # à lancer avant d'installer le .deb : les sources passent devant le paquet
 ```
 
-`./package.sh 1.0.0` construit le `.deb` dans `dist/`.
+Publier : pousse un tag `v1.2.3`. GitHub Actions construit, essaie et publie le `.deb` (`package.sh`) et le `.dmg` (`mac/build.sh`).
 
 ## Utiliser
 
@@ -40,8 +40,8 @@ Depuis les sources :
 
 ## Limites
 
-- L'application est faite pour Linux. Les boutons de fenêtre sont ceux du bureau. Le style macOS est prêt, mais l'application
-  lit `/proc` et ne marche pas encore sur Mac.
+- Les boutons de fenêtre sont ceux du bureau sur Linux, et les boutons rouge, jaune et vert sur Mac.
+- Sur Mac, Cmd remplace Ctrl+Maj : Cmd+T, Cmd+P, Cmd+1 à 9. Un clic sur une notification n'ouvre pas la session.
 - Extensions montre ce qui vaut pour toi partout. Un plugin réglé dans un projet garde le réglage de ce projet.
 - Une session ouverte dans un autre terminal est visible, mais pas ouvrable ici. Il faut la quitter, puis la reprendre.
 - Le coût est une estimation de Claude Code. Il n'est relevé que pour les sessions lancées depuis cc-home.
@@ -51,6 +51,7 @@ Depuis les sources :
 
 ## Fichiers
 
+- `system.py` : ce qui change entre Linux et macOS. `mac/` : construction et essais de cc-home.app.
 - `core.py` : données. `app.py` : fenêtre. `terminal.py`, `dialogs.py`, `widgets.py`, `theme.py` : ses briques.
 - `extensions.py` : page Extensions. `plugins.py` : lecture et commandes des plugins et serveurs MCP.
 - `emblem.py` : emblème animé d'une session. `prs.py` : état des PR. `search.py` : recherche dans les conversations.
