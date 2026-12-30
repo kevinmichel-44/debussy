@@ -70,9 +70,19 @@ Pages SHALL be reached from the top of the sidebar, which marks the current page
 - **WHEN** the user hides the sidebar and a session needs an answer
 - **THEN** the status bar shows the number of sessions to handle, and each page is still reached by its shortcut
 
-### Requirement: Follow the window habits of macOS
+### Requirement: Use the window buttons of the system
 
-The window buttons SHALL be on the left. Alt+1 to 9 SHALL open the row of that rank in the list. In a split terminal, the panes
+The window buttons SHALL have the look, the order and the side that the desktop sets. On macOS only, they SHALL be the round
+red, yellow and green buttons on the left.
+
+#### Scenario: Buttons on the right
+
+- **WHEN** the desktop puts minimize, maximize and close on the right
+- **THEN** cc-home shows them there, with the icons of the desktop theme
+
+### Requirement: Move between panes as in iTerm
+
+Alt+1 to 9 SHALL open the row of that rank in the list. In a split terminal, the panes
 without focus SHALL be dimmed. A bar at the bottom SHALL show the folder, status, model and context of the current pane.
 
 #### Scenario: No row of that rank
