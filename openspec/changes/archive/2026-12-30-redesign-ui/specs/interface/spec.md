@@ -70,6 +70,16 @@ Pages SHALL be reached from the top of the sidebar, which marks the current page
 - **WHEN** the user hides the sidebar and a session needs an answer
 - **THEN** the status bar shows the number of sessions to handle, and each page is still reached by its shortcut
 
+### Requirement: Use one set of line icons
+
+The pages, the settings, the help and the title bar SHALL use line icons of one set, in the text colour of the theme. Each page
+icon SHALL have its name beside it, and each icon-only button SHALL have a tooltip and an accessible name.
+
+#### Scenario: Change to a light theme
+
+- **WHEN** the user chooses a light theme
+- **THEN** the icons take the text colour of that theme
+
 ### Requirement: Use the window buttons of the system
 
 The window buttons SHALL have the look, the order and the side that the desktop sets. On macOS only, they SHALL be the round
