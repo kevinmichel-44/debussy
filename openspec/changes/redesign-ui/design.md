@@ -65,14 +65,18 @@ There are no tabs: they repeated the list, with less detail, and the two selecti
 
 **D2. Status signs.** Shape, colour and word together. Icons come from the system symbolic set, never emoji.
 
-| State | Shape | Token | Word |
-|---|---|---|---|
-| waiting | question mark | `warn` | Attend ta réponse |
-| unread result | filled square | `link` | À lire |
-| busy, shell | play triangle | `ring` | Travaille |
-| idle | hollow circle | `ok` | Prête |
-| over budget or context | exclamation mark | `danger` | Limite dépassée |
-| ended | dash | `mfg` | Terminée |
+In the session list and in the queue, the sign is the emblem of the app: the Claude symbol with three rings.
+
+| State | Emblem | Small sign | Token | Word |
+|---|---|---|---|---|
+| waiting | yellow rings, slow halo, badge with a question mark | question mark | `warn` | Attend ta réponse |
+| unread result | still dimmed rings, badge with a square | filled square | `link` | À lire |
+| busy, shell | rings that turn, one turn in 6 seconds | play triangle | `ring` | Travaille |
+| idle | still dimmed rings | hollow circle | `ok` | Prête |
+| over budget or context | same as the state, with an exclamation mark beside the name | exclamation mark | `danger` | Limite dépassée |
+| ended | grey symbol without rings | dash | `mfg` | Terminée |
+
+The small sign stays in the palette and in the status bar, where the emblem is too small to read.
 
 **D3. Tokens.** One table in the code. Contrast is measured on the page background `#0b0f2a`.
 
@@ -93,7 +97,8 @@ Text is at least 12 px and follows the system text scale.
 **D5. Messages.** Success shows in a bar at the bottom for 5 seconds. An error stays until the user closes it.
 A dialog appears only before a loss.
 
-**D6. Motion.** Only fades of 150 ms or less. None when GNOME animations are off.
+**D6. Motion.** Fades of 150 ms or less, and the emblem of a session that works or waits, at 12 images per second. No emblem moves
+when it is not on screen. None when GNOME animations are off: a badge with a play triangle then marks a working session.
 
 **D7. Command palette.** One field lists commands, live sessions, past sessions and worktrees. It teaches the shortcut
 of each command. It replaces no shortcut.

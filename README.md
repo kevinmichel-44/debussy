@@ -22,6 +22,7 @@ Python système + GTK 3 + VTE (le moteur de gnome-terminal). Pas d'Electron, pas
 - **Accueil** cherche dans les titres et dans le texte des conversations passées.
 - **Worktrees** supprime par lot ce qui est propre et mergé. Les branches sont conservées.
 - Le réglage « Garder les nouvelles sessions actives » les lance avec `claude --bg` : elles survivent à la fenêtre.
+- Les cercles d'une session tournent quand elle travaille, sont figés quand elle est prête, et jaunes quand elle t'attend.
 - Les sessions sont triées par urgence. Chaque statut a une forme, une couleur et un mot.
 
 ## Limites
@@ -35,7 +36,7 @@ Python système + GTK 3 + VTE (le moteur de gnome-terminal). Pas d'Electron, pas
 ## Fichiers
 
 - `core.py` : données. `app.py` : fenêtre. `terminal.py`, `dialogs.py`, `widgets.py`, `theme.py` : ses briques.
-- `prs.py` : état des PR. `search.py` : recherche dans les conversations.
+- `emblem.py` : emblème animé d'une session. `prs.py` : état des PR. `search.py` : recherche dans les conversations.
 - Tests : `/usr/bin/python3 -m unittest`.
 - `~/.config/cc-home/config.json` : seuils, zoom, modèles, `roots` (dossiers où chercher les dépôts).
 - `~/.local/state/cc-home/` : coûts relevés, dernières sessions ouvertes.
