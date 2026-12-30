@@ -22,4 +22,4 @@
 
 - [x] 4.1 Keyboard-only run of every action
 - [x] 4.2 Captures at 1000 px and 1400 px, text scale 1 and 1.25, and in greyscale
-- [ ] 4.3 User review on the real desktop
+- [x] 4.3 User review on the real desktop
