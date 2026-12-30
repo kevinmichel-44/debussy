@@ -327,7 +327,8 @@ def keys_label(keys):
 def shortcuts(win, commands):
     d = dialog(win, "Raccourcis", width=460)
     g = Gtk.Grid(row_spacing=6, column_spacing=24, border_width=8)
-    items = [(c[0], keys_label(c[1])) for c in commands if c[1]] + [("Ouvrir un lien", "Ctrl+clic")]
+    items = [(c[0], keys_label(c[1])) for c in commands if c[1]]
+    items += [("Onglet 1 à 9", "Alt+1 à 9"), ("Ouvrir un lien", "Ctrl+clic")]
     for i, (text, keys) in enumerate(items):
         g.attach(label(text), 0, i, 1, 1)
         g.attach(add_classes(Gtk.Label(label=keys, halign=Gtk.Align.START), "key"), 1, i, 1, 1)
@@ -348,6 +349,7 @@ class Palette(Gtk.Dialog):
         super().__init__(title="Rechercher ou lancer", transient_for=win, modal=True)
         self.items, self.look, self.chosen = items, look, None
         self.set_default_size(640, 460)
+        self.set_titlebar(Gtk.Box(no_show_all=True))  # sans barre de titre, avec les coins ronds et l'ombre
         self.entry = Gtk.SearchEntry(placeholder_text="Commande, session ou worktree")
         self.list = List()
         self.list.connect("row-activated", lambda _, r: self.pick(r))

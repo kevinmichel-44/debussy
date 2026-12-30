@@ -30,24 +30,34 @@ sets the colours, and a proportional font keeps the terminal distinct from the i
 
 ## Decisions
 
-**D1. Layout.** The rail holds the pages, the list holds the sessions, and tabs hold terminals only.
+**D1. Layout.** The user asked for a macOS window close to iTerm. One sidebar holds the pages, then the sessions. Tabs hold
+terminals only. This replaces the first layout, which had a separate rail of icons.
 
 ```
 +------------------------------------------------------------------------------+
-| [+ Session] [+ Shell]        Ctrl+Maj+P  Rechercher…       5 h 10 %  7 j 0 % |
-+----+----------------------+--------------------------------------------------+
-| A  | A TRAITER (2)        | [? prefect key ×] [> Accès AWS ×]                |
-| H  | ? prefect key    3 m |                                                  |
-| W  |   Opus 5.6 · 256k    |   terminal                                       |
-| S  | ! gitleaks      12 m |                                                  |
-|    | EN COURS (1)         |                                                  |
-|    | > Accès AWS          |                                                  |
-| ?  | PRÊTES (2)           |                                                  |
-+----+----------------------+--------------------------------------------------+
+| o o o  [=]                 prefect key                          [?] [>_] [+] |
++----------------------+-------------------------------------------------------+
+| À traiter          2 |      ? prefect key   1    |      > Accès AWS   2      |
+| Accueil              +-------------------------------------------------------+
+| Worktrees            |                                                       |
+| Terminaux            |   terminal                                            |
+| À TRAITER (2)        |                                                       |
+| ? prefect key    3 m |                                                       |
+|   Opus 5.6 · 256k    |                                                       |
+| Réglages  Aide       |                                                       |
++----------------------+-------------------------------------------------------+
+| ? ~/src/padam · Attend ta réponse · Opus 5.6 · ctx 40 %       5 h : 10 %  2 $ |
++------------------------------------------------------------------------------+
 ```
 
-Rail: Accueil, Worktrees and Terminaux at the top, Réglages and Aide at the bottom. `add-attention-queue` adds À traiter at the top. Each entry has an icon, a name and a shortcut.
-The list hides with Ctrl+Maj+B to give the terminal the full width.
+- Window buttons are round and on the left. Their sign shows on hover.
+- Tabs share the full width. The close button shows on hover, the rank on the right matches Alt+1 to 9. One tab alone hides the bar.
+- In a split tab, the panes without focus are dimmed. No border.
+- The status bar shows the current pane on the left, and the limits and the cost of the day on the right.
+- The palette has no title bar.
+- The sidebar hides with Ctrl+Maj+B. The status bar then shows the number of sessions to handle.
+- Colours stay those of the Padam Mobility Design System, not the greys of iTerm.
+- Shortcuts stay on Ctrl+Maj. GNOME takes many Super combinations, so Super cannot stand for Cmd.
 
 **D2. Status signs.** Shape, colour and word together. Icons come from the system symbolic set, never emoji.
 
@@ -87,4 +97,5 @@ of each command. It replaces no shortcut.
 ## Risks / Trade-offs
 
 - [Moved pages break habits] → Existing shortcuts keep their action.
-- [Ctrl+Maj+P or B may be used by a program in the terminal] → The app takes only Ctrl+Maj combinations.
+- [Ctrl+Maj+P or B may be used by a program in the terminal] → The app takes only Ctrl+Maj combinations, and Alt+1 to 9 for the
+  tabs that exist. gnome-terminal does the same.

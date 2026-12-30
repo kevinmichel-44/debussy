@@ -9,7 +9,7 @@ import gi
 
 gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 import core  # noqa: E402
 import dialogs  # noqa: E402
@@ -83,12 +83,14 @@ class Window(Gtk.ApplicationWindow):
     # ── Structure ────────────────────────────────────────────────────────────
     def build(self):
         hb = Gtk.HeaderBar(show_close_button=True)
-        hb.set_custom_title(button(f"Rechercher…   {self.keys('Rechercher ou lancer')}", self.palette, "search",
-                                   tip="Commandes, sessions et worktrees"))
-        hb.pack_start(button("+ Session", self.new_session, "primary", tip=self.tip("Nouvelle session")))
-        hb.pack_start(button("+ Shell", self.new_shell, tip=self.tip("Nouveau shell")))
-        self.head = label("", "dim")
-        hb.pack_end(self.head)
+        self.heading = add_classes(Gtk.Label(ellipsize=Pango.EllipsizeMode.END), "title")
+        hb.set_custom_title(self.heading)
+        side = "Afficher ou masquer la liste des sessions"
+        hb.pack_start(button("", self.toggle_side, "flat", tip=self.tip(side), icon_name="sidebar-show-symbolic"))
+        for text, ic, cb in (("Nouvelle session", "list-add-symbolic", self.new_session),
+                             ("Nouveau shell", "utilities-terminal-symbolic", self.new_shell),
+                             ("Rechercher ou lancer", "system-search-symbolic", self.palette)):
+            hb.pack_end(button("", cb, "flat", tip=self.tip(text), icon_name=ic))
         self.set_titlebar(hb)
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
@@ -97,45 +99,50 @@ class Window(Gtk.ApplicationWindow):
         self.stack.add_named(self.build_worktrees(), "worktrees")
         self.stack.add_named(self.build_terminals(), "terminals")
 
-        self.rail = add_classes(box(True, 4), "rail")
+        pages = add_classes(box(True, 2), "pages")
         self.nav, first = {}, None
         for name, text, ic in PAGES:
             b = Gtk.RadioButton.new_from_widget(first)
             first = first or b
             b.set_mode(False)
-            b.add(box(True, 2, icon(ic), Gtk.Label(label=text)))
+            b.add(spread(box(False, 8, icon(ic), label(text))))
             if name == "queue":
-                self.count = add_classes(Gtk.Label(halign=Gtk.Align.CENTER, no_show_all=True), "badge")
-                b.get_child().pack_start(self.count, False, False, 0)
+                self.count = add_classes(Gtk.Label(no_show_all=True, valign=Gtk.Align.CENTER), "badge")
+                b.get_child().pack_end(self.count, False, False, 0)
             b.set_tooltip_text(self.tip(text))
             b.connect("toggled", lambda w, n=name: w.get_active() and self.show_page(n))
             self.nav[name] = b
-            self.rail.pack_start(b, False, False, 0)
+            pages.pack_start(b, False, False, 0)
         for text, command, ic, cb in (
-                ("Aide", "Raccourcis", "help-browser-symbolic", lambda: dialogs.shortcuts(self, self.commands)),
-                ("Réglages", "Réglages", "emblem-system-symbolic", lambda: self.settings())):
+                ("Réglages", "Réglages", "emblem-system-symbolic", lambda: self.settings()),
+                ("Aide", "Raccourcis", "help-browser-symbolic", lambda: dialogs.shortcuts(self, self.commands))):
             b = Gtk.Button()
-            b.add(box(True, 2, icon(ic), Gtk.Label(label=text)))
+            b.add(box(False, 8, icon(ic), label(text)))
             b.set_tooltip_text(self.tip(command))
             b.connect("clicked", lambda _, f=cb: f())
-            self.rail.pack_end(b, False, False, 0)
+            self.nav[command] = b
+        foot = add_classes(box(False, 2, self.nav.pop("Réglages"), self.nav.pop("Raccourcis")), "pages")
 
         self.side = List()
-        self.side_box = add_classes(scrolled(self.side), "side")
-        self.side_box.set_size_request(270, -1)
         self.side.state("Chargement des sessions…")
-        paned = Gtk.Paned()
-        paned.pack1(self.side_box, False, False)
-        paned.pack2(self.stack, True, False)
-        body = box(False)
-        body.pack_start(self.rail, False, False, 0)
-        body.pack_start(paned, True, True, 0)
+        self.side_box = add_classes(box(True, 0, pages), "side")
+        self.side_box.pack_start(scrolled(self.side), True, True, 0)
+        self.side_box.pack_start(foot, False, False, 0)
+        self.side_box.set_size_request(270, -1)
+        body = Gtk.Paned()
+        body.pack1(self.side_box, False, False)
+        body.pack2(self.stack, True, False)
+
+        self.bar_sign, self.bar_text, self.bar_sig = Gtk.Box(), label("", "dim"), None
+        self.head = add_classes(Gtk.Label(), "dim")
+        bar = add_classes(spread(box(False, 8, self.bar_sign, self.bar_text), self.head, spacing=16), "status")
 
         self.toast_text = label("", wrap=True)
         self.toast = add_classes(spread(self.toast_text, button("Fermer", self.hide_toast)), "toast")
         root = box()
         root.pack_start(body, True, True, 0)
         root.pack_start(self.toast, False, False, 0)
+        root.pack_start(bar, False, False, 0)
         self.add(root)
         self.show_all()
         self.toast.hide()
@@ -148,6 +155,7 @@ class Window(Gtk.ApplicationWindow):
             self.load_repos()
         if name == "terminals" and self.current():
             self.current().term.grab_focus()
+        self.refresh_bar()
 
     def toggle_side(self):
         self.side_box.set_visible(not self.side_box.get_visible())
@@ -430,9 +438,9 @@ class Window(Gtk.ApplicationWindow):
         self.only_free.connect("toggled", lambda *_: self.wts.invalidate_filter())
         self.wts.set_filter_func(lambda r: not self.only_free.get_active() or r.free)
         self.wt_count = label("", "dim")
-        self.wt_sizes = button("Calculer les tailles", self.compute_sizes)
+        self.wt_sizes = button("Tailles", self.compute_sizes, tip="Calculer la taille de chaque worktree")
         self.wt_all = button("Tout sélectionner", self.select_all)
-        self.wt_remove = button("Supprimer la sélection", lambda: self.delete_worktrees(self.selected()))
+        self.wt_remove = button("Supprimer", lambda: self.delete_worktrees(self.selected()), tip="Supprimer la sélection")
         self.wt_bar = spread(self.wt_count, self.wt_sizes, self.wt_all, self.wt_remove)
         right = box(True, 12, spread(self.wt_title, self.only_free, button("Actualiser", self.reload_worktrees)), self.wt_bar)
         right.pack_start(scrolled(self.wts), True, True, 0)
@@ -624,6 +632,7 @@ class Window(Gtk.ApplicationWindow):
     def build_terminals(self):
         self.nb = Gtk.Notebook(scrollable=True)
         self.nb.connect("switch-page", self.on_switch)
+        self.nb.connect("page-reordered", lambda *_: self.refresh_tabs())
         empty = box(True, 12, label("Aucun terminal ouvert.", "dim"), button("Nouvelle session", self.new_session),
                     button("Nouveau shell", self.new_shell))
         empty.set_halign(Gtk.Align.CENTER)
@@ -636,15 +645,21 @@ class Window(Gtk.ApplicationWindow):
     def add_tab(self, pane, focus=True):
         root = box()
         root.pack_start(pane, True, True, 0)
-        root.sign, root.text = Gtk.Box(), label(pane.name())
+        root.sign, root.text, root.num = Gtk.Box(), label(pane.name()), label("", "dim")
         close = button("", lambda: self.close_tab(root), "flat", icon_name="window-close-symbolic", tip="Fermer l'onglet")
-        root.tab = box(False, 6, root.sign, root.text, close)
+        root.tab = box(False, 6, close)
+        middle = box(False, 6, root.sign, root.text)
+        middle.set_halign(Gtk.Align.CENTER)
+        root.tab.pack_start(middle, True, True, 0)
+        root.tab.pack_start(root.num, False, False, 0)
         root.tab.show_all()
         root.show()
         self.panes.append(pane)
         self.tabs.set_visible_child_name("tabs")
         n = self.nb.append_page(root, root.tab)
         self.nb.set_tab_reorderable(root, True)
+        self.nb.child_set_property(root, "tab-expand", True)
+        self.nb.set_show_tabs(n > 0)
         if focus:
             self.nb.set_current_page(n)
             self.focus(pane)
@@ -677,8 +692,10 @@ class Window(Gtk.ApplicationWindow):
             self.active = pane
         root = self.root_of(pane)
         root.last = pane
-        set_class(pane, "active" if len(self.tab_panes(root)) > 1 else "", "active")
+        set_class(pane, "active", "active")
+        set_class(root, "split" if len(self.tab_panes(root)) > 1 else "", "split")
         pane.unread = False
+        self.refresh_bar()
         return False
 
     def on_switch(self, _, root, num):
@@ -767,10 +784,11 @@ class Window(Gtk.ApplicationWindow):
                 self.focus(rest)
             else:  # un shell qui se termine ailleurs ne prend pas le focus
                 root.last = root.last if root.last in self.panes else rest
-                set_class(rest, "", "active")
+                set_class(root, "split" if len(self.tab_panes(root)) > 1 else "", "split")
         else:
             self.nb.remove_page(self.nb.page_num(root))
             root.destroy()
+            self.nb.set_show_tabs(self.nb.get_n_pages() > 1)
             if not self.nb.get_n_pages():
                 self.tabs.set_visible_child_name("empty")
         self.refresh()
@@ -984,22 +1002,48 @@ class Window(Gtk.ApplicationWindow):
             last = getattr(root, "last", None)
             p = last if last in panes else panes[0]
             state = next((x.state() for want in ("waiting", "unread") for x in panes if x.state() == want), p.state())
-            sig = (p.name(), state)
+            sig = (p.name(), state, n)
             if getattr(root, "sig", None) == sig:
                 continue
             root.sig = sig
             root.text.set_text(p.name())
-            root.text.set_width_chars(min(24, len(p.name()) + 1))
+            root.text.set_width_chars(min(10, len(p.name()) + 1))
+            root.num.set_text(str(n + 1) if n < 9 else "")
             for c in root.sign.get_children():
                 c.destroy()
             word = theme.status(state)[2] if state else "Shell"
             root.sign.add(status_icon(state) if state else icon("utilities-terminal-symbolic", "mfg"))
             root.sign.show_all()
-            root.tab.set_tooltip_text(f"{p.name()} : {word}")
+            root.tab.set_tooltip_text(f"{p.name()} : {word}" + (f" (Alt+{n + 1})" if n < 9 else ""))
             root.tab.get_accessible().set_name(f"{p.name()}, {word}")
+        self.refresh_bar()
+
+    def refresh_bar(self):
+        """Titre de la fenêtre, et état du panneau courant dans la barre du bas."""
+        pane, state = self.shown_pane(), ""
+        if pane:
+            s = next((s for s in self.live if s.get("pane") is pane), None)
+            title, state = pane.name(), pane.state()
+            text = " · ".join(filter(None, [tilde(self.pane_cwd(pane)), self.meta(s) if s else "", self.cost_of(s) if s else ""]))
+        else:
+            title = next(t for n, t, _ in PAGES if n == self.stack.get_visible_child_name())
+            text = f"{len(self.live)} session(s) en cours"
+        if (title, state, text) == self.bar_sig:
+            return
+        self.bar_sig = title, state, text
+        self.heading.set_text(title)
+        self.set_title(f"{title} – cc-home")
+        self.bar_text.set_text(text)
+        for c in self.bar_sign.get_children():
+            c.destroy()
+        if state:
+            self.bar_sign.add(status_icon(state))
+        self.bar_sign.show_all()
 
     def refresh_budget(self):
         u, head = self.usage, []
+        if self.to_handle() and not self.side_box.get_visible():
+            head.append(f"{len(self.to_handle())} à traiter")
 
         def card(key, text, pct, note):
             big, bar, sub = self.cards[key]
@@ -1015,7 +1059,7 @@ class Window(Gtk.ApplicationWindow):
             pct = float(w.get("used_percentage") or 0)
             card(k, f"{pct:.0f} %", pct, f"Réinitialisée dans {duration(w['resets_at'] - time.time())}.\n"
                  f"Relevé {ago(u['limits_at'])}.")
-            head.append(f"{short} {pct:.0f} %")
+            head.append(f"{short} : {pct:.0f} %")
         day, week, budget = u["today"], u["week"], self.cfg["daily_budget_usd"]
         for k, v, limit, note in (("today", day, budget, "Aucun budget défini."),
                                   ("week", week, budget * 7, f"Moyenne {usd(week / 7)} par jour.")):
@@ -1050,7 +1094,7 @@ class Window(Gtk.ApplicationWindow):
     # ── Clavier ──────────────────────────────────────────────────────────────
     def on_key(self, _, ev):
         if ev.state & Gdk.ModifierType.MOD1_MASK:
-            return False
+            return self.on_alt(ev)
         key = (Gdk.keyval_name(Gdk.keyval_to_lower(ev.keyval)) or "").lower()
         key = {"equal": "plus", "kp_add": "plus", "kp_subtract": "minus", "prior": "page_up", "next": "page_down"}.get(key, key)
         ctrl, shift = ev.state & Gdk.ModifierType.CONTROL_MASK, ev.state & Gdk.ModifierType.SHIFT_MASK
@@ -1060,6 +1104,16 @@ class Window(Gtk.ApplicationWindow):
         if act:
             act()
         return bool(act)
+
+    def on_alt(self, ev):
+        """Alt+1 à 9 : onglet de ce rang, par la position de la touche (un clavier AZERTY demande Maj pour un chiffre)."""
+        n = ev.hardware_keycode - 10
+        extra = ev.state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.SHIFT_MASK)
+        if extra or not 0 <= n < min(9, self.nb.get_n_pages()):
+            return False
+        self.nb.set_current_page(n)
+        self.show_page("terminals")
+        return True
 
     def palette(self):
         items = dialogs.session_items(self.live, self.name_of, self.open_session)
@@ -1108,7 +1162,9 @@ def main():
     def activate(a):
         if a.get_active_window():
             return a.get_active_window().present()
-        Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
+        gtk = Gtk.Settings.get_default()
+        gtk.set_property("gtk-application-prefer-dark-theme", True)
+        gtk.set_property("gtk-decoration-layout", "close,minimize,maximize:")
         css = Gtk.CssProvider()
         css.load_from_data(theme.CSS.encode())
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
