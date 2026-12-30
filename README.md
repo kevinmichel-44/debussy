@@ -1,4 +1,6 @@
-# Debussy
+<p align="center"><img src="icons/512.png" width="128" alt="Debussy logo"></p>
+
+<h1 align="center">Debussy</h1>
 
 A light desktop terminal for [Claude Code](https://claude.com/claude-code). All your sessions, their cost, their pull requests and
 your worktrees are in one window.
