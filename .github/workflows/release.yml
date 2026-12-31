@@ -2,6 +2,7 @@ name: release
 # Un tag v1.2.3 construit et essaie le .dmg et le .deb, puis publie la release. Sur une PR ou lancé à la main : construit sans publier.
 on:
   pull_request:
+    paths-ignore: ["docs/**", "openspec/**", "**.md"]
   push:
     tags: ["v*"]
   workflow_dispatch:
