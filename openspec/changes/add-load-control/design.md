@@ -42,7 +42,7 @@ sessions on macOS, a manual order of all sessions.
   | High | CPU `some avg10` ≥ 40, or available memory < 15 % | load per core ≥ 1.5, or memory warning |
   | Critical | CPU `some avg10` ≥ 80, or memory `some avg10` ≥ 20, or available memory < 7 % | load per core ≥ 3, or memory critical |
 
-  These are starting values, to calibrate in 5.1. Without `/proc/pressure`, Linux uses the load average with the macOS values,
+  These are starting values, to calibrate in 6.1. Without `/proc/pressure`, Linux uses the load average with the macOS values,
   and the available memory.
 - **D5. Rise fast, fall slowly.** One reading every 2 seconds. A level rises after 5 readings in a row and falls after 15. Short
   peaks change nothing.
@@ -54,11 +54,25 @@ sessions on macOS, a manual order of all sessions.
 - **D9. Write before the signal.** `paused.json` holds the pid and start time of each process before `SIGSTOP`. After a crash,
   the next start resumes those that still match.
 
+- **D10. CPU and memory have separate levels.** The level shown is the worst of the two, with its cause. High or critical on either
+  one holds the launches. Only low memory offers sleep, because sleep frees little CPU.
+- **D11. Free memory by sleep.** A pause keeps the memory, so only the end of a process gives it back. Debussy ends an idle
+  session, which also ends its MCP servers, and keeps its row. Claude Code can resume the conversation, and Debussy already does so
+  for an ended session.
+- **D12. No memory limit per group.** `MemoryMax` makes the kernel kill processes. `MemoryHigh` slows the whole group, so Claude
+  too. `MemoryLow` protects a group only if its parent groups have the same protection, which needs root.
+- **D13. Ask first.** Debussy cannot see a message typed but not sent, and sleep loses it. Automatic sleep is therefore off by
+  default.
+
 ## Risks / Trade-offs
+
+- [Sleep loses a typed message or the permissions given for the session] → Automatic sleep off by default, 15 minutes idle at
+  least, and the question says what is lost.
+- [The first message after a wake costs more, because the prompt cache can be gone] → The question says so.
 
 - [A paused command reaches its time limit and fails] → Pause off by default, 60 seconds at most, trial 1.3.
 - [An MCP server is taken for a command] → Trial 1.3 finds a sure rule. Without one, the pause is not built.
-- [A pause does not free memory] → It only stops the growth. The hold is the main answer to low memory.
+- [A pause does not free memory] → It only stops the growth. Sleep frees memory, and the hold avoids new use.
 - [The weight of a wrong group changes] → Debussy changes only a `vte-spawn-*.scope` that does not hold its own process.
 - [Memory is counted twice between processes] → The share is shown as an estimate.
 - [A held session is forgotten] → It stays in the list with its reason and a start button.
@@ -71,3 +85,4 @@ sessions on macOS, a manual order of all sessions.
   weight.
 - **Q3.** How to tell a command from an MCP server among the children of `claude`? Does the time limit run during a pause?
 - **Q4.** On macOS, does `taskpolicy` slow a process tree and restore it? If so, a later change can add it.
+- **Q5.** How much memory does an idle session use with its MCP servers? Does it end cleanly, and what does a resume lose?

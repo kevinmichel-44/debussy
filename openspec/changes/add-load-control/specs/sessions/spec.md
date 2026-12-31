@@ -18,7 +18,7 @@ control holds the session, the app SHALL say so at once and SHALL keep every cho
 ### Requirement: Resume a session
 
 The app SHALL list recent sessions, filter them by title or folder, and resume one in its launch folder. The load control can
-hold a resumed session.
+hold a resumed session, but not one that wakes from sleep.
 
 #### Scenario: Reopen the last sessions
 
