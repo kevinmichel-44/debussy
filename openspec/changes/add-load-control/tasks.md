@@ -5,7 +5,8 @@
 - [ ] 1.3 Tell a command from an MCP server, then pause a command for 60 seconds, resume it,
   and check its result and its time limit (Q3)
 - [ ] 1.4 On macOS, read the load, the memory pressure and the CPU time of a process tree, and try `taskpolicy` (Q4)
-- [ ] 1.5 Record the results in design.md, and decide with the user which parts to build
+- [ ] 1.5 Measure the memory of an idle session with its MCP servers, end it, resume it, and record what is lost (Q5)
+- [ ] 1.6 Record the results in design.md, and decide with the user which parts to build
 
 ## 2. Load and shares
 
@@ -24,14 +25,21 @@
 - [ ] 3.5 Group "On hold" in the list, with start, pin and remove, by mouse and from the palette
 - [ ] 3.6 Section "Performance" in the settings
 
-## 4. Pause, only if 1.3 is conclusive
+## 4. Memory
 
-- [ ] 4.1 Choice of the commands to pause, with tests that exclude `claude`, MCP servers and the first tier
-- [ ] 4.2 Pause and resume, `paused.json` written before the signal, check of the start time, with tests
-- [ ] 4.3 Kill the window during a pause and check that the command resumes at the next start
+- [ ] 4.1 Sleep and wake of one session, by mouse and from the palette, for a normal and a background session
+- [ ] 4.2 Choice of the sessions to offer, with tests that exclude working, waiting, unread and first tier sessions
+- [ ] 4.3 Offer when memory is low, then automatic sleep with its setting, with tests
 
-## 5. Validation
+## 5. Pause, only if 1.3 is conclusive
 
-- [ ] 5.1 Use it for a working day, then adjust the thresholds of D4
-- [ ] 5.2 Run three builds at the same time and check that the session on screen and the desktop stay responsive
-- [ ] 5.3 Run the unit tests and the `linux` and `mac` jobs, then update the README
+- [ ] 5.1 Choice of the commands to pause, with tests that exclude `claude`, MCP servers and the first tier
+- [ ] 5.2 Pause and resume, `paused.json` written before the signal, check of the start time, with tests
+- [ ] 5.3 Kill the window during a pause and check that the command resumes at the next start
+
+## 6. Validation
+
+- [ ] 6.1 Use it for a working day, then adjust the thresholds of D4
+- [ ] 6.2 Run three builds at the same time and check that the session on screen and the desktop stay responsive
+- [ ] 6.3 Fill the memory in a test session, and check that the offer frees what it announces
+- [ ] 6.4 Run the unit tests and the `linux` and `mac` jobs, then update the README

@@ -4,12 +4,18 @@
 
 The app SHALL read the CPU and memory load of the computer every 2 seconds, and SHALL show a level: normal, high or critical.
 The level SHALL have a word and a shape as well as a colour. The level SHALL rise after 10 seconds above a threshold and fall
-after 30 seconds below it. A reading SHALL NOT block the window.
+after 30 seconds below it. CPU and memory SHALL each have a level. The app SHALL show the worst one with its cause. A reading
+SHALL NOT block the window.
 
 #### Scenario: Short peak
 
 - **WHEN** the CPU load passes the high threshold for 4 seconds
 - **THEN** the level stays normal
+
+#### Scenario: Memory low, CPU free
+
+- **WHEN** 9 % of the memory is available and the CPU is free
+- **THEN** the level is high, with the cause "memory"
 
 #### Scenario: Reading not available
 
@@ -119,6 +125,60 @@ list them and SHALL start none until the user asks for it.
 - **WHEN** the user closes the window with two held sessions, then opens it again
 - **THEN** both are in the list with their first message, and neither starts on its own
 
+### Requirement: Put a session to sleep
+
+The user SHALL be able to put an idle session of this window to sleep, by mouse and from the palette. The app SHALL end its
+process and its MCP servers, and SHALL keep its row with the word "asleep". The app SHALL first say how much memory this frees,
+that a message typed but not sent is lost, and that the next message can cost more. A session that works, waits for the user or
+runs a command in the background SHALL NOT be put to sleep.
+
+#### Scenario: Wake
+
+- **WHEN** the user opens a session that is asleep
+- **THEN** its conversation resumes in the same terminal at once, whatever the load
+
+#### Scenario: Background command
+
+- **WHEN** an idle session still runs a server in the background
+- **THEN** the sleep action is not offered
+
+#### Scenario: Process that does not end
+
+- **WHEN** the process still runs 10 seconds after the request
+- **THEN** the app does not force it, and says that the session stays awake
+
+### Requirement: Free memory when it is low
+
+When the memory level is high or critical, the app SHALL offer to put to sleep the sessions that have been idle for 15 minutes
+and are not in the first tier. The offer SHALL list them by memory used, largest first, with the total. It SHALL also name the
+session that uses the most memory, even if it works.
+
+#### Scenario: Offer
+
+- **WHEN** the memory level becomes high and three sessions have been idle for an hour
+- **THEN** the app lists them with their memory, and none stops before the user accepts
+
+#### Scenario: Unread result
+
+- **WHEN** a session has a result that the user has not read
+- **THEN** it is neither offered nor put to sleep automatically
+
+#### Scenario: One session uses the memory
+
+- **WHEN** the memory level is critical and a working session uses most of it
+- **THEN** the app names that session and its memory, and does not stop it
+
+### Requirement: Sleep automatically
+
+When the setting for automatic sleep is on and the memory level is high or critical, the app SHALL put the offered sessions to
+sleep without a question, largest first, one every 10 seconds, until the memory level is normal. The setting SHALL be off by
+default.
+
+#### Scenario: Automatic sleep
+
+- **WHEN** the setting is on and the memory level returns to normal after one sleep
+- **THEN** the other idle sessions stay awake
+
 ### Requirement: Pause commands under critical load
 
 When the setting is on and the level is critical, the app SHALL pause the commands that a session of this window runs, starting
@@ -158,9 +218,9 @@ the window closes. It SHALL NOT pause the same session again for 2 minutes.
 
 ### Requirement: Explain each action
 
-The app SHALL state the cause of each hold and each pause on the row of the session. It SHALL send one notification when it
-holds or pauses the first session of a period of load, and none for the next ones. The settings SHALL name each action that the
-system does not support.
+The app SHALL state the cause of each hold, each automatic sleep and each pause on the row of the session. It SHALL send one
+notification at its first action or offer of a period of load, and none for the next ones. The settings
+SHALL name each action that the system does not support.
 
 #### Scenario: Five launches under load
 
